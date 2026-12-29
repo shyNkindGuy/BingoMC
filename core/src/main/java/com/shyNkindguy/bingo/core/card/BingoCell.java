@@ -1,13 +1,18 @@
 package com.shyNkindguy.bingo.core.card;
 
 import com.shyNkindguy.bingo.core.progress.TaskProgress;
+import com.shyNkindguy.bingo.core.task.SetTask;
 import com.shyNkindguy.bingo.core.task.Task;
+
+import java.util.List;
+import java.util.Set;
 
 // Una casilla: su tarea, el avance, en qué segundo de la partida se completó y quién (para desempatar y el
 // resumen del final) y, en lockout, qué equipo se la quedó antes (bloqueada: ya no se puede completar).
 public class BingoCell {
     private Task task;
     private TaskProgress progress;
+    private Set<String> satisfiedItems = Set.of();
     private int completedAt = -1;
     private String completedBy;
     private String lockedBy;
@@ -27,6 +32,23 @@ public class BingoCell {
 
     public void setProgress(TaskProgress progress){
         this.progress = progress;
+    }
+
+    public Set<String> satisfiedItems() {
+        return satisfiedItems;
+    }
+
+    public void setSatisfiedItems(Set<String> items) {
+        this.satisfiedItems = Set.copyOf(items);
+    }
+
+    // Los ítems del conjunto que aún faltan por conseguir para el carrusel visual (vacío si no es un conjunto o
+    // si lleva `icono` fijo). Si ya está completa, devuelve todos los del conjunto.
+    public List<String> pendingSetItems() {
+        if (!(task.base() instanceof SetTask set) || set.customIcon() != null) return List.of();
+        if (isCompleted()) return set.items();
+        List<String> pending = set.items().stream().filter(item -> !satisfiedItems.contains(item)).toList();
+        return pending.isEmpty() ? set.items() : pending;
     }
 
     public boolean isCompleted(){
@@ -72,6 +94,7 @@ public class BingoCell {
     public void replaceTask(Task newTask) {
         task = newTask;
         progress = TaskProgress.start(newTask.target());
+        satisfiedItems = Set.of();
         completedAt = -1;
         completedBy = null;
         lockedBy = null;

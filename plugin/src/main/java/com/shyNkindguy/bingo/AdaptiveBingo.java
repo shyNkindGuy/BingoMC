@@ -16,10 +16,14 @@ import com.shyNkindguy.bingo.game.EndActions;
 import com.shyNkindguy.bingo.game.PlayerContexts;
 import com.shyNkindguy.bingo.game.StartActions;
 import com.shyNkindguy.bingo.game.StatusApplier;
+import com.shyNkindguy.bingo.core.card.BingoCard;
+import com.shyNkindguy.bingo.core.stats.YamlStatsRepository;
+import com.shyNkindguy.bingo.core.team.Team;
 import com.shyNkindguy.bingo.hooks.BingoExpansion;
+import com.shyNkindguy.bingo.icon.IconLoader;
+import com.shyNkindguy.bingo.icon.TaskIcons;
 import com.shyNkindguy.bingo.items.ChaosDealer;
 import com.shyNkindguy.bingo.items.SpecialItems;
-import com.shyNkindguy.bingo.core.stats.YamlStatsRepository;
 import com.shyNkindguy.bingo.storage.StatsService;
 import com.shyNkindguy.bingo.ui.AchievementAnnouncer;
 import com.shyNkindguy.bingo.ui.BingoMapManager;
@@ -31,7 +35,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.Map;
+import java.util.UUID;
+
 public final class AdaptiveBingo extends JavaPlugin {
+    private static final long CAROUSEL_PERIOD_TICKS = 30L; // 1,5 s
+
     private BingoGame game;
     private BingoScoreBoard scoreboard;
     private BingoMapManager mapManager;
@@ -53,6 +62,7 @@ public final class AdaptiveBingo extends JavaPlugin {
         }
         scoreboard = new BingoScoreBoard(game);
         mapManager = new BingoMapManager(this, game);
+        IconLoader.loadAsync(this, mapManager::invalidateAll);
         PlayerContexts contexts = new PlayerContexts();
         game.countDeathsWith(id -> {
             Player player = Bukkit.getPlayer(id);
@@ -92,6 +102,7 @@ public final class AdaptiveBingo extends JavaPlugin {
             specialItems.removeAll();
             statuses.clear();
         });
+        Bukkit.getScheduler().runTaskTimer(this, this::tickCarousel, CAROUSEL_PERIOD_TICKS, CAROUSEL_PERIOD_TICKS);
 
         Bukkit.getPluginManager().registerEvents(
                 new ObjectiveListener(this, game, mapManager, updater, specialItems),
@@ -105,4 +116,16 @@ public final class AdaptiveBingo extends JavaPlugin {
         bingo.setTabCompleter(command);
     }
 
+    private void tickCarousel() {
+        if (!game.inGame() || game.isPaused()) return;
+        game.advanceCarousel();
+        for (Map.Entry<Team, BingoCard> entry : game.teamCards().entrySet()) {
+            if (!TaskIcons.rotatesInCarousel(entry.getValue())) continue;
+            for (UUID id : game.getTeams().members(entry.getKey())) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) mapManager.invalidate(player);
+            }
+        }
     }
+
+}

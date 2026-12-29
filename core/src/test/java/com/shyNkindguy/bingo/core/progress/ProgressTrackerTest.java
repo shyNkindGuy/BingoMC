@@ -81,4 +81,32 @@ class ProgressTrackerTest {
         assertSame(ProgressResult.NONE, ProgressTracker.apply(cartilla, new ItemObtained("minecraft:diamond", 1)));
         assertFalse(celda(cartilla, "PICKUP_DIAMOND").isCompleted());
     }
+
+    @Test
+    void unConjuntoRecuerdaQueItemsFaltanParaElCarrusel() {
+        List<Task> tareas = new ArrayList<>();
+        tareas.add(new com.shyNkindguy.bingo.core.task.SetTask("SET_TOOLS", "Herramientas",
+                List.of("minecraft:iron_pickaxe", "minecraft:iron_axe", "minecraft:iron_shovel"), 3, 1, null));
+        for (int i = 0; i < 8; i++) tareas.add(new ItemTask("T" + i, "Tarea " + i, "minecraft:item_" + i, 1));
+        BingoCard cartilla = new BingoCard(tareas);
+        BingoCell conjunto = celda(cartilla, "SET_TOOLS");
+
+        assertEquals(List.of("minecraft:iron_pickaxe", "minecraft:iron_axe", "minecraft:iron_shovel"),
+                conjunto.pendingSetItems());
+
+        // Ana consigue el pico: ahora solo faltan hacha y pala
+        ProgressTracker.apply(cartilla, new com.shyNkindguy.bingo.core.event.InventoryScanned(
+                 java.util.Map.of("minecraft:iron_pickaxe", 1)));
+        assertEquals(List.of("minecraft:iron_axe", "minecraft:iron_shovel"), conjunto.pendingSetItems());
+
+        // Su compañero Beto escanea inventario vacío: no borra lo que lleva Ana
+        ProgressTracker.apply(cartilla, new com.shyNkindguy.bingo.core.event.InventoryScanned(java.util.Map.of()));
+        assertEquals(List.of("minecraft:iron_axe", "minecraft:iron_shovel"), conjunto.pendingSetItems());
+
+        // Ana cambia el pico por el hacha (sigue 1/3, pero cambia qué falta)
+        ProgressResult cambio = ProgressTracker.apply(cartilla, new com.shyNkindguy.bingo.core.event.InventoryScanned(
+                java.util.Map.of("minecraft:iron_axe", 1)));
+        assertTrue(cambio.changed());
+        assertEquals(List.of("minecraft:iron_pickaxe", "minecraft:iron_shovel"), conjunto.pendingSetItems());
+    }
 }

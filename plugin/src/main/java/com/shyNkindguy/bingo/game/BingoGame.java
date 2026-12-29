@@ -57,11 +57,20 @@ public class BingoGame {
     private List<Task> tasks = List.of();
     private GameSettings settings = GameSettings.DEFAULT;
     private BukkitTask clock;
+    private int carouselStep;
 
     public BingoGame(Plugin plugin){
         this.plugin = plugin;
         this.events = new DomainEvents((event, e) -> plugin.getLogger().log(Level.SEVERE,
                 "Falló algo que escucha " + event.getClass().getSimpleName(), e));
+    }
+
+    public int carouselStep() {
+        return carouselStep;
+    }
+
+    public void advanceCarousel() {
+        carouselStep++;
     }
 
     public DomainEvents events() {
@@ -101,6 +110,7 @@ public class BingoGame {
 
         this.tasks = List.copyOf(tasks);
         this.settings = settings;
+        this.carouselStep = 0;
         cards.clear();
         participants.clear();
         for (Player p : players) {

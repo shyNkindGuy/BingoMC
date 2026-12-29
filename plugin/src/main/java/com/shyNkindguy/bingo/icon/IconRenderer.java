@@ -2,11 +2,15 @@ package com.shyNkindguy.bingo.icon;
 
 import com.shyNkindguy.bingo.ui.BingoPalette;
 import org.bukkit.map.MapCanvas;
+import org.bukkit.map.MapPalette;
 import org.bukkit.map.MinecraftFont;
+
+import java.awt.Color;
 
 public class IconRenderer {
     // Margen libre (en píxeles) entre el ícono y el borde de la casilla.
     private static final int CELL_MARGIN = 2;
+    private static final byte[] COMPLETED_TINT = buildCompletedTintTable();
 
     // Dónde van los píxeles: el lienzo del mapa en el juego, una lista en los tests.
     @FunctionalInterface
@@ -54,10 +58,31 @@ public class IconRenderer {
         }
     }
 
-    // Aplicar tinte verde a iconos completados
-    private static byte tintCompleted(byte color) {
-        // Opcional: oscurecer o verdecer colores
-        return color;
+    // Atenúa y verdifica suavemente los colores del ícono en una casilla completada para que resalte el tilde.
+    public static byte tintCompleted(byte color) {
+        return COMPLETED_TINT[Byte.toUnsignedInt(color)];
+    }
+
+    private static byte[] buildCompletedTintTable() {
+        byte[] table = new byte[256];
+        Color bg = MapPalette.getColor(MapPalette.LIGHT_GREEN);
+        for (int idx = 4; idx < 256; idx++) {
+            try {
+                Color src = MapPalette.getColor((byte) idx);
+                int r = (int) Math.round(src.getRed() * 0.50 + bg.getRed() * 0.40);
+                int g = (int) Math.round(src.getGreen() * 0.50 + bg.getGreen() * 0.45);
+                int b = (int) Math.round(src.getBlue() * 0.50 + bg.getBlue() * 0.40);
+                byte matched = MapPalette.matchColor(clampByte(r), clampByte(g), clampByte(b));
+                table[idx] = matched == BingoPalette.TRANSPARENT ? (byte) idx : matched;
+            } catch (RuntimeException ignored) {
+                table[idx] = (byte) idx;
+            }
+        }
+        return table;
+    }
+
+    private static int clampByte(int value) {
+        return Math.max(0, Math.min(255, value));
     }
 
     // Dibujar contador de cantidad (ej. "6x")
@@ -66,7 +91,7 @@ public class IconRenderer {
         canvas.drawText(x, y, MinecraftFont.Font, text);
     }
 
-    // Dibujar icono compuesto (OR condition: 2 materiales): cada uno centrado en su mitad de la casilla
+    // Dibujar icono compuesto (2 materiales): cada uno centrado en su mitad de la casilla
     public static void drawComposite(MapCanvas canvas, int cellX, int cellY,
                                      int cellSize, IconDefinition icon1, IconDefinition icon2) {
         int halfSize = cellSize / 2;

@@ -3,6 +3,7 @@ package com.shyNkindguy.bingo.ui;
 import com.shyNkindguy.bingo.core.card.BingoCard;
 import com.shyNkindguy.bingo.core.card.BingoCell;
 import com.shyNkindguy.bingo.core.progress.TaskProgress;
+import com.shyNkindguy.bingo.core.task.SetTask;
 import com.shyNkindguy.bingo.core.task.Task;
 import com.shyNkindguy.bingo.game.BingoGame;
 import com.shyNkindguy.bingo.icon.IconDefinition;
@@ -11,19 +12,29 @@ import com.shyNkindguy.bingo.icon.IconRenderer;
 import com.shyNkindguy.bingo.icon.TaskIcons;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.map.*;
+import org.bukkit.map.MapCanvas;
+import org.bukkit.map.MapPalette;
+import org.bukkit.map.MapRenderer;
 import org.bukkit.map.MapView;
+import org.bukkit.map.MinecraftFont;
 
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
 // Contextual: cada jugador tiene su propio lienzo y ve SU cartilla. Solo se redibuja cuando la cartilla
-// cambia (invalidate); el resto de los ticks el lienzo conserva lo último que se pintó.
+// cambia (invalidate) o cuando avanza el carrusel de conjuntos; el resto de los ticks conserva lo pintado.
 public class BingoMapRenderer extends MapRenderer {
     private static final int MAP_SIZE = 128;
     private static final int GRID_TOP = 15;   // debajo del título "BINGO"
     private static final int MAX_CELL = 36;
+    private static final int[][] CHECKMARK = {
+            {0, 0, 0, 0, 0, 1, 1},
+            {0, 0, 0, 0, 1, 1, 0},
+            {1, 0, 0, 1, 1, 0, 0},
+            {1, 1, 1, 1, 0, 0, 0},
+            {0, 1, 1, 0, 0, 0, 0},
+    };
 
     private final BingoGame game;
     private final Set<UUID> upToDate = new HashSet<>();
@@ -32,11 +43,12 @@ public class BingoMapRenderer extends MapRenderer {
         super(true);
         this.game = game;
     }
+
     public void invalidate() {
         upToDate.clear();
     }
-    @Override
 
+    @Override
     public void render(MapView view, MapCanvas canvas, Player player){
         if (!upToDate.add(player.getUniqueId())) return;
 
@@ -48,7 +60,7 @@ public class BingoMapRenderer extends MapRenderer {
         BingoCard card = game.getCard(player);
         if (card == null) return;
 
-        canvas.drawText(6,6, MinecraftFont.Font, "BINGO");
+        canvas.drawText(6, 6, MinecraftFont.Font, "BINGO");
 
         BingoCell[][] grid = card.getGrid();
         int size = card.getSize();
@@ -56,9 +68,10 @@ public class BingoMapRenderer extends MapRenderer {
         int cellSize = Math.min(MAX_CELL, (MAP_SIZE - GRID_TOP - 3) / size);
         int startX = (MAP_SIZE - size * cellSize) / 2;
         int startY = GRID_TOP;
+        int step = game.carouselStep();
 
-        for (int r= 0; r < size; r++){
-            for (int c=0; c < size; c++){
+        for (int r = 0; r < size; r++){
+            for (int c = 0; c < size; c++){
                 int x = startX + c * cellSize;
                 int y = startY + r * cellSize;
                 BingoCell cell = grid[r][c];
@@ -81,12 +94,9 @@ public class BingoMapRenderer extends MapRenderer {
                 }
 
                 Task task = cell.getTask();
-                Material material = TaskIcons.material(task);
-                Material second = TaskIcons.secondMaterial(task);
+                Material material = TaskIcons.carouselMaterial(cell, step);
                 IconDefinition badge = TaskIcons.badge(task);
-                if (material != null && second != null) {
-                    IconRenderer.drawComposite(canvas, x, y, cellSize, iconOf(material), iconOf(second));
-                } else if (material != null) {
+                if (material != null) {
                     IconRenderer.drawInCell(canvas, x, y, cellSize, iconOf(material), cell.isCompleted());
                 } else if (badge != null) {
                     // sin ícono propio: la marca del tipo en grande
@@ -115,17 +125,23 @@ public class BingoMapRenderer extends MapRenderer {
                 }
 
                 TaskProgress progress = cell.getProgress();
-                if (!cell.isCompleted() && progress.target() > 1) {
-                    drawAmount(canvas, x, y, cellSize, progress);
+                if (!cell.isCompleted() && (progress.target() > 1 || task.base() instanceof SetTask)) {
+                    drawAmount(canvas, x, y, cellSize, progress, task.base() instanceof SetTask);
                 }
 
                 if (cell.isCompleted()) {
-                    for (int i = 0; i < 6; i++) {
-                        canvas.setPixel(x + i, y + i, MapPalette.DARK_GREEN);
-                        canvas.setPixel(x + (cellSize - 3 - i), y + i, MapPalette.DARK_GREEN);
-                    }
+                    drawCheckmark(canvas, x + cellSize - 9, y + cellSize - 7);
                 }
+            }
+        }
+    }
 
+    private static void drawCheckmark(MapCanvas canvas, int startX, int startY) {
+        for (int dy = 0; dy < CHECKMARK.length; dy++) {
+            for (int dx = 0; dx < CHECKMARK[dy].length; dx++) {
+                if (CHECKMARK[dy][dx] == 1) {
+                    canvas.setPixel(startX + dx, startY + dy, MapPalette.DARK_GREEN);
+                }
             }
         }
     }
@@ -135,9 +151,18 @@ public class BingoMapRenderer extends MapRenderer {
         return icon != null ? icon : IconRegistry.getFallback(material);
     }
 
-    // Tareas de varias unidades: la cantidad pedida arriba a la derecha y una barra de avance abajo.
-    private void drawAmount(MapCanvas canvas, int x, int y, int cellSize, TaskProgress progress) {
-        String amount = String.valueOf(progress.target());
+    // En conjuntos (y cuando ya hay avance y entra), dibuja "1/3" arriba a la derecha; si no entra, la meta ("32"),
+    // más la barra de avance abajo.
+    static String counterText(TaskProgress progress, boolean isSet, int maxPixels) {
+        if (isSet || progress.current() > 0) {
+            String fraction = progress.current() + "/" + progress.target();
+            if (MinecraftFont.Font.getWidth(fraction) <= maxPixels) return fraction;
+        }
+        return String.valueOf(progress.target());
+    }
+
+    private void drawAmount(MapCanvas canvas, int x, int y, int cellSize, TaskProgress progress, boolean isSet) {
+        String amount = counterText(progress, isSet, cellSize - 4);
         int textX = x + cellSize - 2 - MinecraftFont.Font.getWidth(amount);
         canvas.drawText(textX, y + 2, MinecraftFont.Font, amount);
 
@@ -149,5 +174,4 @@ public class BingoMapRenderer extends MapRenderer {
             canvas.setPixel(barX + i, barY, i < filled ? MapPalette.DARK_GREEN : MapPalette.GRAY_1);
         }
     }
-
 }

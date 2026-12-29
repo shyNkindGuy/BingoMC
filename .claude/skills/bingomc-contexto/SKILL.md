@@ -117,7 +117,13 @@ personal, con idea de llegar a servidor. Todo en español (commits, mensajes, do
   `Snapshot` previo, preparación vital al limpiar inventario (vida, hambre, XP, efectos, fuego, `SURVIVAL`),
   amanecer/clima despejado y respawn del equipo al morir sin cama; `EndActions` restaura modo y respawn; clic
   derecho con el mapa en mano (o agachado al aire con mano vacía y mapa en `offhand`) abre `/bingo card` y evita
-  colgarlo en marcos. Plan de Fases 5 y 6 anotado en `docs/PLAN.md` y decisiones en `docs/ANALISIS.md` §7.
+  colgarlo en marcos. Plan de Fases 5 y 6 anotado en `docs/PLAN.md` y decisiones en `docs/ANALISIS.md` §7 (PR #31).
+- 2026-12-29 · tarea **5.2**: sprites `16×16` reales en el mapa y carrusel de conjuntos. `IconLoader` extrae las
+  texturas `16×16` oficiales de Minecraft 1.21.11 desde Mojang (ítems, bloques, cabezas, cofres, escudos y camas)
+  y las cachea como bytes de `MapPalette` en `cache/icons-1.21.11.bin` (sin PNGs de Mojang en git); `ColoredIcons`
+  da respaldo offline con color/forma por material sin `RegistryAccess`; `IconRenderer.tintCompleted` atenúa en
+  verde y `BingoMapRenderer` dibuja tilde pixel-art, contador `1/3` y rota cada 1,5 s los ítems pendientes de cada
+  `SetTask` (`BingoCell.pendingSetItems`, `TaskIcons.carouselMaterial`).
 
 ## Decisiones (no volver a preguntar)
 | Tema | Decisión |
