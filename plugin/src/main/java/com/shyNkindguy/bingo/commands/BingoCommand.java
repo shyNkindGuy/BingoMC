@@ -3,7 +3,9 @@ package com.shyNkindguy.bingo.commands;
 import com.shyNkindguy.bingo.config.CatalogService;
 import com.shyNkindguy.bingo.core.catalog.Catalog;
 import com.shyNkindguy.bingo.core.catalog.CatalogException;
+import com.shyNkindguy.bingo.core.game.GameConfig;
 import com.shyNkindguy.bingo.core.game.GameSettings;
+import com.shyNkindguy.bingo.core.game.StartRequest;
 import com.shyNkindguy.bingo.core.item.SpecialItem;
 import com.shyNkindguy.bingo.core.stats.PlayerStats;
 import com.shyNkindguy.bingo.core.stats.Ranking;
@@ -123,8 +125,8 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2 && args[0].equalsIgnoreCase("stats")) {
             return matching(stats.book().names(), args[1]);
         }
-        if (args.length == 2 && admin && args[0].equalsIgnoreCase("start")) {
-            return matching(new ArrayList<>(catalogs.get().cards().keySet()), args[1]);
+        if (admin && args[0].equalsIgnoreCase("start")) {
+            return StartRequest.suggestions(catalogs.get(), catalogs.gameConfig(), args);
         }
         return List.of();
     }
@@ -134,8 +136,9 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         return options.stream().filter(option -> option.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();
     }
 
-    // /bingo start [cartilla] [semilla]: sin cartilla, la de config.yml o la por defecto de cards.yml; sin
-    // semilla, la de config.yml o una al azar que se anuncia para poder repetir la partida.
+    // /bingo start [perfil] [cartilla] [semilla]: en cualquier orden. Sin perfil usa la base de config.yml;
+    // sin cartilla, la del perfil/config.yml o la por defecto de cards.yml; sin semilla, una al azar que se
+    // anuncia para poder repetir la partida.
     private void start(CommandSender sender, String[] args) {
         if (!sender.hasPermission(ADMIN_PERMISSION)) {
             sender.sendMessage(Texts.get("comando.sin_permiso_iniciar"));
@@ -151,21 +154,29 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         }
 
         Catalog catalog = catalogs.get();
-        GameSettings settings = catalogs.settings();
-        String cardName = settings.card() != null ? settings.card() : catalog.defaultCard();
-        Long seed = settings.seed();
-        for (int i = 1; i < args.length; i++) {
-            if (catalog.cards().containsKey(args[i])) {
-                cardName = args[i];
-            } else if (isNumber(args[i])) {
-                seed = Long.parseLong(args[i]);
-            } else {
-                sender.sendMessage(Texts.get("inicio.cartilla_no_existe", "cartilla", args[i],
-                        "cartillas", String.join(", ", catalog.cards().keySet())));
+        GameConfig config = catalogs.gameConfig();
+        StartRequest.Outcome.Ready ready;
+        switch (StartRequest.resolve(catalog, config, args)) {
+            case StartRequest.Outcome.UnknownOption unknown -> {
+                if (config.profiles().isEmpty()) {
+                    sender.sendMessage(Texts.get("inicio.cartilla_no_existe", "cartilla", unknown.token(),
+                            "cartillas", String.join(", ", catalog.cards().keySet())));
+                } else {
+                    sender.sendMessage(Texts.get("inicio.opcion_no_existe", "valor", unknown.token(),
+                            "perfiles", String.join(", ", config.profiles().keySet()),
+                            "cartillas", String.join(", ", catalog.cards().keySet())));
+                }
                 return;
             }
+            case StartRequest.Outcome.DuplicateOption dup -> {
+                sender.sendMessage(Texts.get("inicio.opcion_repetida", "que", dup.kind()));
+                return;
+            }
+            case StartRequest.Outcome.Ready resolved -> ready = resolved;
         }
-        long usedSeed = seed != null ? seed : ThreadLocalRandom.current().nextInt(1_000_000);
+
+        String cardName = ready.cardName();
+        long usedSeed = ready.seed() != null ? ready.seed() : ThreadLocalRandom.current().nextInt(1_000_000);
 
         List<Task> tasks;
         try {
@@ -174,7 +185,7 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Texts.get("inicio.error", "error", e.getMessage()));
             return;
         }
-        GameSettings used = settings.withCard(cardName).withSeed(usedSeed);
+        GameSettings used = ready.settings().withSeed(usedSeed);
         int size = catalog.cards().get(cardName).size();
         String problem = used.mode().problemWith(size);
         if (problem != null) {
@@ -184,9 +195,11 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         }
         String duration = used.durationMinutes() == 0 ? Texts.get("inicio.sin_limite")
                 : Texts.get("inicio.minutos", "minutos", used.durationMinutes());
+        String profileLabel = ready.profile() == null ? "" : Texts.get("inicio.perfil", "perfil", ready.profile());
         Bukkit.broadcastMessage(Texts.get("inicio.anuncio"));
-        Bukkit.broadcastMessage(Texts.get("inicio.detalle", "cartilla", cardName, "lado", size, "semilla", usedSeed,
-                "modo", used.mode().description(), "duracion", duration, "pvp", used.pvp() ? "" : Texts.get("inicio.sin_pvp")));
+        Bukkit.broadcastMessage(Texts.get("inicio.detalle", "perfil", profileLabel, "cartilla", cardName, "lado", size,
+                "semilla", usedSeed, "modo", used.mode().description(), "duracion", duration,
+                "pvp", used.pvp() ? "" : Texts.get("inicio.sin_pvp")));
         if (!game.start(Bukkit.getOnlinePlayers(), tasks, used)) {
             sender.sendMessage(Texts.get("inicio.no_se_pudo"));
             return;
@@ -194,15 +207,6 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         for (Player p : Bukkit.getOnlinePlayers()){
             mapManager.giveMap(p);
             scoreboard.show(p);
-        }
-    }
-
-    private static boolean isNumber(String text) {
-        try {
-            Long.parseLong(text);
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
         }
     }
 

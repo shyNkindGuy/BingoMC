@@ -9,6 +9,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -57,6 +58,7 @@ public class BingoMapManager {
 
         meta.setMapView(map);
         meta.setDisplayName(Texts.get("mapa.nombre"));
+        meta.setLore(List.of(Texts.get("mapa.lore")));
         meta.getPersistentDataContainer().set(cardKey, PersistentDataType.BYTE, (byte) 1);
         mapItem.setItemMeta(meta);
 

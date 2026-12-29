@@ -110,16 +110,25 @@ personal, con idea de llegar a servidor. Todo en español (commits, mensajes, do
 - 2026-10-24 · tarea **3.5**: ranking y API. `core/stats/Ranking` + `/bingo top`, `core/stats/Placeholders` +
   `hooks/BingoExpansion` (PlaceholderAPI `softdepend`, dependencia `provided` de repo.extendedclip.com),
   `api/AdaptiveBingoApi` en el `ServicesManager` (`docs/API.md`), `DomainEvents.Subscription`. **Fase 3
-  completa.** Lo que sigue es la **Fase 4** (servidor): la decide el dueño, la automatización no la empieza.
+  completa.** (PR #30).
+- 2026-12-29 · tarea **5.1**: demo lista y perfiles de partida. `GameConfig` + `StartRequest` en `core/game`,
+  `CatalogParser.parseConfig` con `perfiles:` en `config.yml` (`demo`, `clasico`, `lockout`, `caos` que heredan
+  de la base conservadora), `/bingo start [perfil] [cartilla] [semilla]` con autocompletado; `StartActions` con
+  `Snapshot` previo, preparación vital al limpiar inventario (vida, hambre, XP, efectos, fuego, `SURVIVAL`),
+  amanecer/clima despejado y respawn del equipo al morir sin cama; `EndActions` restaura modo y respawn; clic
+  derecho con el mapa en mano (o agachado al aire con mano vacía y mapa en `offhand`) abre `/bingo card` y evita
+  colgarlo en marcos. Plan de Fases 5 y 6 anotado en `docs/PLAN.md` y decisiones en `docs/ANALISIS.md` §7.
 
 ## Decisiones (no volver a preguntar)
 | Tema | Decisión |
 |---|---|
-| Alcance | 1º motor del bingo (tipos de casilla: ítem con cantidad, mob, logro de MC, estadística, conjuntos any_of/all_of, condiciones dimensión/hora/bioma/Y/sin morir, fases de partida, equipos, modos). 2º capa de servidor encima (estadísticas y logros propios persistentes, ítems especiales PDC, sets con bonus, estados del jugador) |
+| Alcance | 1º motor del bingo (tipos de casilla: ítem con cantidad, mob, logro de MC, estadística, conjuntos any_of/all_of, condiciones dimensión/hora/bioma/Y/sin morir, fases de partida, equipos, modos). 2º capa de servidor encima (estadísticas y logros propios persistentes, ítems especiales PDC, sets con bonus, estados del jugador). 3º Fase 5 (demo + cartilla visual híbrida) y Fase 6 (lobby, sinergia de equipo, roguelike, modos dinámicos) |
 | Versión | Paper **1.21.11 + Java 21** (26.x/Java 25 más adelante, solo toca el módulo `plugin`) |
-| Aprobación | Claude fusiona su PR si el CI está verde; 1 PR a la vez; rama `claude/compassionate-davinci-y5x96q` reiniciada desde `master` tras cada merge |
+| Perfiles de partida | Raíz de `config.yml` conservadora (sin borrar inventarios por accidente) + `perfiles:` (`demo`, `clasico`, `lockout`, `caos`) para `/bingo start <perfil>` (2026-12-29) |
+| Cartilla visual | Enfoque híbrido: HUD en esquina superior izq/der vía Server Resource Pack automático (mano izquierda libre) + fallback a mapa con sprites `16×16` reales; conjuntos con carrusel animado cada ~1,5 s de lo que falta + contador `1/3` (2026-12-29) |
+| Aprobación | Fusionar cada PR apenas el CI se ponga en verde y todo esté OK; 1 PR por tarea con registro completo en docs (confirmado 2026-12-29) |
 | Ritmo | Continuo hasta el límite de uso: al ponerse verde el CI se fusiona y se sigue con la próxima tarea en el momento; la tarea programada de cada hora solo retoma después de que el límite se reinicia (2026-10-24) |
-| Servidor (Fase 4) | Lo decide el dueño después de jugar las Fases 0–2 con amigos |
+| Servidor (Fase 4) | Lo decide el dueño después de jugar con amigos |
 
 ## Arquitectura objetivo (resumen de `docs/ARQUITECTURA.md`)
 - **`core` sin Bukkit** (tests en cualquier JVM) + **`plugin`** Paper que traduce eventos → `TaskEvent`.

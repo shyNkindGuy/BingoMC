@@ -7,7 +7,7 @@ softdepend: [PlaceholderAPI]
 commands:
   bingo:
     description: Controlar el Bingo
-    usage: /bingo <start [cartilla] [semilla]|stop|pause|map|card|stats [jugador]|top [métrica]|logros|item <id> [jugador]|conjunto <id> [jugador]|reload|team>
+    usage: /bingo <start [perfil] [cartilla] [semilla]|stop|pause|map|card|stats [jugador]|top [métrica]|logros|item <id> [jugador]|conjunto <id> [jugador]|reload|team>
 
 permissions:
   bingo.admin:

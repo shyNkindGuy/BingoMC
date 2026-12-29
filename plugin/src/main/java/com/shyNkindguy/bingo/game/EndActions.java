@@ -51,7 +51,7 @@ public class EndActions {
                 }
             }
         }
-        Map<UUID, Location> origins = start.origins();
+        Map<UUID, StartActions.Snapshot> snapshots = start.snapshots();
         Set<UUID> players = game.lastParticipants();
 
         if (rules.waitSeconds() > 0) {
@@ -63,7 +63,7 @@ public class EndActions {
         pending = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (left[0] <= 0) {
                 cancel();
-                afterParty(rules, origins, players);
+                afterParty(rules, snapshots, players);
                 return;
             }
             if (left[0] % 2 == 0) {
@@ -83,13 +83,20 @@ public class EndActions {
         }
     }
 
-    private static void afterParty(EndRules rules, Map<UUID, Location> origins, Set<UUID> players) {
+    private static void afterParty(EndRules rules, Map<UUID, StartActions.Snapshot> snapshots, Set<UUID> players) {
         for (UUID id : players) {
             Player player = Bukkit.getPlayer(id);
             if (player == null) continue;
-            if (rules.clearInventory()) player.getInventory().clear();
-            Location origin = origins.get(id);
-            if (rules.returnToOrigin() && origin != null) player.teleport(origin);
+            if (rules.clearInventory()) {
+                player.setItemOnCursor(null);
+                player.getInventory().clear();
+            }
+            StartActions.Snapshot snapshot = snapshots.get(id);
+            if (rules.returnToOrigin() && snapshot != null) {
+                player.setRespawnLocation(snapshot.respawn(), true);
+                player.setGameMode(snapshot.gameMode());
+                player.teleport(snapshot.origin());
+            }
         }
     }
 

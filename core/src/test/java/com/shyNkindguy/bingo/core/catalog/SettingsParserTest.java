@@ -83,6 +83,34 @@ class SettingsParserTest {
     @Test
     void elConfigPorDefectoDelJarSeLee() {
         assertEquals(GameSettings.DEFAULT, CatalogLoader.defaultSettings(CATALOGO));
+        var completo = CatalogLoader.defaultConfig(CATALOGO);
+        assertEquals(java.util.Set.of("demo", "clasico", "lockout", "caos"), completo.profiles().keySet());
+        assertEquals("rapida", completo.profile("demo").orElseThrow().card());
+        assertTrue(completo.profile("demo").orElseThrow().start().clearInventory());
+        assertEquals(new WinMode.Lockout(), completo.profile("lockout").orElseThrow().mode());
+    }
+
+    @Test
+    void perfilesHeredanDeLaBaseYValidanNombres() {
+        var leido = CatalogParser.parseConfig("config.yml", new Yaml(new SafeConstructor(new LoaderOptions())).load(
+                "cuenta_regresiva: 5\npvp: false\nestados: [sin_hambre]\n"
+                        + "perfiles:\n"
+                        + "  torneo:\n"
+                        + "    modo: lockout\n"
+                        + "    dispersion: 200\n"
+                        + "    borde: 2000\n"), CATALOGO);
+        GameSettings torneo = leido.profile("TORNEO").orElseThrow();
+        assertEquals(5, torneo.countdownSeconds());
+        assertEquals(false, torneo.pvp());
+        assertEquals(new WinMode.Lockout(), torneo.mode());
+        assertEquals(200, torneo.start().scatterRadius());
+        assertEquals(java.util.List.of(com.shyNkindguy.bingo.core.status.PlayerStatus.parse("sin_hambre")),
+                torneo.start().statuses());
+
+        assertTrue(error("perfiles:\n  normal:\n    duracion: 10").contains("ya existe una cartilla con ese nombre"));
+        assertTrue(error("perfiles:\n  \"123\":\n    duracion: 10").contains("no ser solo números"));
+        assertTrue(error("perfiles:\n  demo:\n    perfiles: {}").contains("no conozco \"perfiles\""));
+        assertTrue(error("perfiles:\n  demo:\n    dispersion: 600\n    borde: 1000").contains("menor que 500"));
     }
 
     @Test

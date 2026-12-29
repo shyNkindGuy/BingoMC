@@ -43,10 +43,12 @@ viabilidad en `docs/ANALISIS.md`, orden de trabajo en `docs/PLAN.md`.
     `parse("2 lineas")`, `problemWith(tamaño)`), `WinConditionChecker` (`countLines`) y `TimeLimitWinners`
     (`winners`: más casillas y, si empatan, quien llegó antes).
   - `game/` (desde la 2.1): `Phase` (`LOBBY → COUNTDOWN → RUNNING ⇄ PAUSED → ENDED`), `GameSession` (máquina de
-    estados con `begin`/`tick` por segundo/`finish`, devuelve señales `COUNTDOWN`, `STARTED`, `TIME_UP`) y
+    estados con `begin`/`tick` por segundo/`finish`, devuelve señales `COUNTDOWN`, `STARTED`, `TIME_UP`),
     `GameSettings` (de `config.yml`: cartilla, cuenta regresiva, duración, PvP, semilla, modo y `StartRules`:
     dispersión, borde, limpiar inventario, kit y, desde la 3.4, `estados` para todos; `EndRules`: espera final, volver, limpiar; y `ChaosRules`:
-    cada cuántos minutos un ítem especial, desde la 3.3), `Timers` (escudo, esperas), `ScatterPlanner`
+    cada cuántos minutos un ítem especial, desde la 3.3), `GameConfig` + `StartRequest` (desde la 5.1: `base` +
+    `perfiles` en `config.yml` —`demo`, `clasico`, `lockout`, `caos`— y resolución/autocompletado de
+    `/bingo start [perfil] [cartilla] [semilla]`), `Timers` (escudo, esperas), `ScatterPlanner`
     (equipos en círculo alrededor del spawn) y `GameSummary` (desde la 2.6: casillas por equipo con segundo y
     quién, y el MVP).
   - `text/Messages` (desde la 2.4): textos de `messages.yml` (claves con punto, `{variables}`, `&` → `§`,
@@ -86,7 +88,8 @@ viabilidad en `docs/ANALISIS.md`, orden de trabajo en `docs/PLAN.md`.
   `BingoGame.events()` y guarda al terminar cada partida; con un error no pisa el archivo),
   `events/` (`ObjectiveListener`, `ScanQueue`, `CardUpdater`, `StatisticPoller`, `AdvancementReset`),
   `events/SessionListener` (congelar en la cuenta regresiva, PvP, entrar a mitad, chat de equipo, clics en
-  `/bingo card`), `ui/` también con `Texts`, `GameBossBar`, `CardMenu` y `AchievementMenu` (los dos `ReadOnlyMenu`),
+  `/bingo card`, clic derecho con el mapa en mano para abrir `/bingo card`, bloqueo de marcos y respawn en el
+  punto del equipo), `ui/` también con `Texts`, `GameBossBar`, `CardMenu` y `AchievementMenu` (los dos `ReadOnlyMenu`),
   `AchievementAnnouncer` y `TeamColors`, `items/` (`SpecialItems`: ItemStack con PDC `adaptivebingo:especial`
   o `adaptivebingo:pieza`; `ChaosDealer`), `game/StatusApplier` (estados por segundo), `events/SpecialItemListener` (uso con clic derecho y escudo), `game/` (`StartActions`,
   `EndActions`, `BingoGame` sobre `GameSession`, con `onStart` al terminar la cuenta y `onEnd`; `PlayerContexts`: el `EventContext`
@@ -96,8 +99,9 @@ viabilidad en `docs/ANALISIS.md`, orden de trabajo en `docs/PLAN.md`.
   `PixelSink` para poder testearlo).
 
 ## Cómo se juega hoy
-`/bingo start [cartilla] [semilla]` (permiso `bingo.admin`, ops por defecto; también desde la consola)
-crea una cartilla por jugador conectado (la de `config.yml` o la `por_defecto` de `cards.yml`: `normal` 5×5) con tareas
+`/bingo start [perfil] [cartilla] [semilla]` (permiso `bingo.admin`, ops por defecto; también desde la consola)
+crea una cartilla por jugador conectado (según el perfil opcional de `config.yml` `perfiles:`, la base de
+`config.yml` o la `por_defecto` de `cards.yml`: `normal` 5×5) con tareas
 sorteadas **una vez por partida** de `plugins/AdaptiveBingo/tasks/*.yml` (ítem + nombre en español +
 cantidad, p. ej. "16 × Tronco de roble"; id `item:<ítem>`), las mismas para todos en distinto orden; anuncia
 la semilla (la misma semilla repite las tareas) y da el mapa y el scoreboard. Después viene la cuenta
@@ -109,16 +113,20 @@ tareas; si volvió, con la suya). `pvp: false` evita que los jugadores se peguen
 progreso, los avisos y el mapa son del equipo (cualquiera completa por todos; las kills se suman, las
 estadísticas cuentan por jugador); el scoreboard muestra la tabla de equipos y pinta los nombres;
 `#mensaje` en el chat va solo al equipo.
-**UX** (2.4): bossbar con la cuenta regresiva o el tiempo que queda (roja en el último minuto); al completar
-una casilla, título + sonido al equipo y anuncio a los demás con el color del equipo; `/bingo card` abre la
+**UX** (2.4, 5.1): bossbar con la cuenta regresiva o el tiempo que queda (roja en el último minuto); al completar
+una casilla, título + sonido al equipo y anuncio a los demás con el color del equipo; `/bingo card` (o clic
+derecho con el mapa en la mano principal, o agachado mirando al aire con mano vacía y mapa en la izquierda) abre la
 cartilla en un cofre de solo mirar con tipo, avance, condiciones y bloqueo en la descripción; scoreboard
 sin parpadeo (texto en prefijos de `Team` sobre entradas fijas); todos los textos en `messages.yml`.
-**Inicio** (2.5, `game/StartActions` con `BingoGame.onDeal`): al repartir, vaciar inventarios
-(`limpiar_inventario`), repartir a los equipos en círculo a `dispersion` bloques del spawn del mundo
-principal y poner el borde (`borde`; al terminar vuelve el de antes); al "¡YA!", el `kit`. Quien entra a
+**Inicio** (2.5, 5.1, `game/StartActions` con `BingoGame.onDeal`): guarda `Snapshot` previo (ubicación, modo de
+juego y respawn); con `limpiar_inventario`, vacía inventario/cursor, pasa a `SURVIVAL`, cura vida/hambre/saturación,
+limpia XP, fuego y efectos; con limpieza o dispersión pone amanecer (`1000` ticks) y clima despejado; reparte a los
+equipos en círculo a `dispersion` bloques del spawn del mundo principal (fijando ahí su punto de reaparición y
+usándolo como respaldo al morir sin cama nueva) y pone el borde (`borde`; al terminar vuelve el de antes); al "¡YA!",
+el `kit`. Al volver (`volver_al_terminar`), `EndActions` restaura también el modo de juego y respawn previos. Quien entra a
 mitad recibe lo mismo. `/bingo pause` (`bingo.admin`) congela la partida: el tiempo no corre, nada cuenta
-y nadie se mueve; otra vez `/bingo pause` sigue. `/bingo reload` relee los YAML (también `config.yml`): con
-un error lo dice y sigue con lo anterior (al arrancar con error, usa los del `.jar`). El mapa usa un renderer contextual (cada jugador ve su cartilla) que solo
+y nadie se mueve; otra vez `/bingo pause` sigue. `/bingo reload` relee los YAML (también `config.yml` y sus
+`perfiles`): con un error lo dice y sigue con lo anterior (al arrancar con error, usa los del `.jar`). El mapa usa un renderer contextual (cada jugador ve su cartilla) que solo
 redibuja tras `invalidate()`. Una casilla se completa cuando el ítem está **en el inventario del jugador**: recoger, clic,
 arrastrar, cerrar el inventario, craftear, horno o balde piden revisar el inventario un tick después
 (`ObjectiveListener.requestScan`; `ScanQueue` junta los pedidos del mismo tick), nunca se mira el ítem
