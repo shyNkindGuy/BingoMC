@@ -93,10 +93,14 @@ viabilidad en `docs/ANALISIS.md`, orden de trabajo en `docs/PLAN.md`.
   `AchievementAnnouncer` y `TeamColors`, `items/` (`SpecialItems`: ItemStack con PDC `adaptivebingo:especial`
   o `adaptivebingo:pieza`; `ChaosDealer`), `game/StatusApplier` (estados por segundo), `events/SpecialItemListener` (uso con clic derecho y escudo), `game/` (`StartActions`,
   `EndActions`, `BingoGame` sobre `GameSession`, con `onStart` al terminar la cuenta y `onEnd`; `PlayerContexts`: el `EventContext`
-  de cada jugador y sus muertes desde el inicio), `icon/` (+ `TaskIcons`: ícono y marca por tipo), `ui/` (mapa,
-  scoreboard, paleta). Íconos: un solo sistema, `icon/IconRegistry` (por `Material`, con fallback por
-  categoría) + `icon/IconRenderer` (escala entera que entra en la casilla, centrado; dibuja sobre un
-  `PixelSink` para poder testearlo).
+  de cada jugador y sus muertes desde el inicio), `icon/` (+ `TaskIcons`: ícono, marca por tipo y carrusel de
+  ítems pendientes en conjuntos), `ui/` (mapa, scoreboard, paleta). Íconos (5.2): `icon/IconLoader` descarga una
+  vez el `client.jar` oficial de 1.21.11 de Mojang, convierte sus texturas (ítems, bloques y caras de mobs/cofres)
+  a matrices `16×16` de `MapPalette` en `plugins/AdaptiveBingo/cache/icons-1.21.11.bin` (~3 ms al arrancar) y las
+  registra en `icon/IconRegistry`; sin conexión o en tests, `presets/ColoredIcons` genera íconos con el color y
+  forma reales de cada material sin pedir `RegistryAccess`; `icon/IconRenderer` centra a escala entera, atenúa en
+  verde las casillas completas (`tintCompleted`) y dibuja sobre `PixelSink`. `AdaptiveBingo` avanza cada 1,5 s el
+  carrusel de los conjuntos sin completar (`1/3`).
 
 ## Cómo se juega hoy
 `/bingo start [perfil] [cartilla] [semilla]` (permiso `bingo.admin`, ops por defecto; también desde la consola)

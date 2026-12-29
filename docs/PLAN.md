@@ -86,9 +86,11 @@ Leyenda: `[ ]` pendiente · `[x]` hecha (se marca dentro del PR que la resuelve)
   reaparición en el punto de dispersión del equipo si muere sin cama nueva; clic derecho con el mapa en mano
   principal (o agachado mirando al aire con mano vacía y mapa en la izquierda) abre `/bingo card` y bloquea
   colgarlo en marcos.
-- [ ] **5.2 Sprites 16×16 reales en el mapa.** `IconLoader` con texturas `16×16` auténticas de todos los
-  `Material` de Paper 1.21.11 en paleta de mapa, `tintCompleted` real para atenuar casillas completas,
-  eliminación de los cuadrados grises genéricos y rotación de ítems pendientes en conjuntos al redibujar.
+- [x] **5.2 Sprites 16×16 reales en el mapa.** `IconLoader` con texturas `16×16` auténticas de todos los
+  `Material` de Paper 1.21.11 en paleta de mapa (descargadas y cacheadas en `cache/icons-1.21.11.bin`, sin
+  redistribuir PNGs en el repo) + `ColoredIcons` integrado sin `RegistryAccess` para funcionar offline sin
+  cuadrados grises, `tintCompleted` real, tilde pixel-art y carrusel animado cada 1,5 s entre los ítems
+  pendientes de cada conjunto con contador `1/3`.
 - [ ] **5.3 Cartilla HUD en esquina superior (Resource Pack + híbrido).** Generador/servidor automático de
   mini Resource Pack (~250 KB, fuente bitmap RGB + *negative space* en BossBar) con la cartilla fija arriba
   a la izquierda o derecha y **mano izquierda libre**, marcos oficiales de logro, micro-emblemas por

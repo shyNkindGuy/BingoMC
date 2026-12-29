@@ -57,4 +57,16 @@ class IconRendererTest {
         assertFalse(lienzo.containsKey("102,53"));
         assertFalse(lienzo.containsKey("119,68"));
     }
+
+    @Test
+    void unSprite16x16EntraUnoAUnoCentradoYAtenuaAlCompletar() {
+        byte rojo = org.bukkit.map.MapPalette.RED;
+        IconRenderer.drawInCell(sink, 0, 0, 22, icono(lleno(16, rojo)), true);
+
+        assertEquals(16 * 16, lienzo.size());
+        byte pintado = lienzo.get("3,3");
+        org.junit.jupiter.api.Assertions.assertNotEquals((byte) 0, pintado);
+        org.junit.jupiter.api.Assertions.assertNotEquals(rojo, pintado);
+        assertEquals((byte) 0, IconRenderer.tintCompleted((byte) 0));
+    }
 }

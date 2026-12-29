@@ -70,4 +70,22 @@ class TaskIconsTest {
         assertNotEquals(TaskIcons.badge(nether), TaskIcons.badge(saltos));
         assertEquals(5, TaskIcons.badge(zombi).getWidth());
     }
+
+    @Test
+    void elCarruselRotaEntreLosItemsQueAunFaltanDelConjunto() {
+        SetTask herramientas = new SetTask("s", "Herramientas",
+                List.of("minecraft:iron_pickaxe", "minecraft:iron_axe", "minecraft:iron_shovel"), 3, 1, null);
+        com.shyNkindguy.bingo.core.card.BingoCell casilla = new com.shyNkindguy.bingo.core.card.BingoCell(herramientas);
+
+        assertEquals(Material.IRON_PICKAXE, TaskIcons.carouselMaterial(casilla, 0));
+        assertEquals(Material.IRON_AXE, TaskIcons.carouselMaterial(casilla, 1));
+        assertEquals(Material.IRON_SHOVEL, TaskIcons.carouselMaterial(casilla, 2));
+        assertEquals(Material.IRON_PICKAXE, TaskIcons.carouselMaterial(casilla, 3));
+
+        // Ya tiene el pico: rota solo entre hacha y pala
+        casilla.setSatisfiedItems(java.util.Set.of("minecraft:iron_pickaxe"));
+        assertEquals(Material.IRON_AXE, TaskIcons.carouselMaterial(casilla, 0));
+        assertEquals(Material.IRON_SHOVEL, TaskIcons.carouselMaterial(casilla, 1));
+        assertEquals(Material.IRON_AXE, TaskIcons.carouselMaterial(casilla, 2));
+    }
 }
