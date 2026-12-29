@@ -60,9 +60,11 @@ class CatalogServiceTest {
 
     @Test
     void losItemsEspecialesYLosIconosDeLosLogrosPorDefectoExisten() {
+        Catalog catalog = CatalogLoader.defaults();
+        assertEquals(List.of(), CatalogService.kitProblems(CatalogLoader.defaultConfig(catalog)));
         assertEquals(List.of(), CatalogService.itemProblems(CatalogLoader.defaultItems()));
         assertEquals(List.of(), CatalogService.pieceProblems(CatalogLoader.defaultSets()));
-        for (Achievement achievement : CatalogLoader.defaultAchievements(CatalogLoader.defaults())) {
+        for (Achievement achievement : CatalogLoader.defaultAchievements(catalog)) {
             if (achievement.icon() != null) {
                 assertNotNull(Keys.toMaterial(achievement.icon()), "No existe el ícono de " + achievement.id());
             }

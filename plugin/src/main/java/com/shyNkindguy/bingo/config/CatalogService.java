@@ -6,6 +6,7 @@ import com.shyNkindguy.bingo.core.catalog.Catalog;
 import com.shyNkindguy.bingo.core.catalog.CatalogException;
 import com.shyNkindguy.bingo.core.catalog.CatalogLoader;
 import com.shyNkindguy.bingo.adapter.Keys;
+import com.shyNkindguy.bingo.core.game.GameConfig;
 import com.shyNkindguy.bingo.core.game.GameSettings;
 import com.shyNkindguy.bingo.core.game.StartRules;
 import com.shyNkindguy.bingo.core.item.SpecialItem;
@@ -18,7 +19,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Logger;
 
 // El catálogo de tareas y cartillas (cards.yml y tasks/*.yml), la configuración de las partidas
@@ -29,7 +32,7 @@ public class CatalogService {
     private final JavaPlugin plugin;
     private final TaskAvailability availability;
     private Catalog catalog;
-    private GameSettings settings;
+    private GameConfig config = GameConfig.DEFAULT;
     private List<Achievement> achievements = List.of();
     private List<SpecialItem> items = List.of();
     private List<ItemSet> sets = List.of();
@@ -59,12 +62,12 @@ public class CatalogService {
             catalog = CatalogLoader.defaults();
         }
         try {
-            settings = CatalogLoader.settingsFromDirectory(folder, catalog);
-            kitProblems(settings).forEach(log::warning);
+            config = CatalogLoader.configFromDirectory(folder, catalog);
+            kitProblems(config).forEach(log::warning);
         } catch (CatalogException e) {
             log.severe(e.getMessage());
             log.severe("Se usa la configuración por defecto hasta que /bingo reload lea bien config.yml.");
-            settings = GameSettings.DEFAULT;
+            config = GameConfig.DEFAULT;
         }
         try {
             achievements = CatalogLoader.achievementsFromDirectory(folder, catalog);
@@ -106,21 +109,23 @@ public class CatalogService {
     public List<String> reload() {
         Path folder = plugin.getDataFolder().toPath();
         Catalog loadedCatalog = CatalogLoader.fromDirectory(folder);
-        GameSettings loadedSettings = CatalogLoader.settingsFromDirectory(folder, loadedCatalog);
+        GameConfig loadedConfig = CatalogLoader.configFromDirectory(folder, loadedCatalog);
         List<Achievement> loadedAchievements = CatalogLoader.achievementsFromDirectory(folder, loadedCatalog);
         List<SpecialItem> loadedItems = CatalogLoader.itemsFromDirectory(folder);
         List<ItemSet> loadedSets = CatalogLoader.setsFromDirectory(folder);
         Messages loadedMessages = CatalogLoader.messagesFromDirectory(folder);
         catalog = loadedCatalog;
-        settings = loadedSettings;
+        config = loadedConfig;
         achievements = loadedAchievements;
         items = loadedItems;
         sets = loadedSets;
         Texts.use(loadedMessages);
         List<String> lines = new ArrayList<>(summary(loadedCatalog, availability));
+        String profilesInfo = loadedConfig.profiles().isEmpty() ? ""
+                : "; perfiles: " + String.join(", ", loadedConfig.profiles().keySet());
         lines.add(loadedAchievements.size() + " logros, " + loadedItems.size() + " ítems especiales, "
-                + loadedSets.size() + " conjuntos");
-        lines.addAll(kitProblems(loadedSettings));
+                + loadedSets.size() + " conjuntos" + profilesInfo);
+        lines.addAll(kitProblems(loadedConfig));
         lines.addAll(itemProblems(loadedItems));
         lines.addAll(pieceProblems(loadedSets));
         return lines;
@@ -130,8 +135,12 @@ public class CatalogService {
         return catalog;
     }
 
+    public GameConfig gameConfig() {
+        return config;
+    }
+
     public GameSettings settings() {
-        return settings;
+        return config.base();
     }
 
     public List<Achievement> achievements() {
@@ -170,7 +179,15 @@ public class CatalogService {
         return problems;
     }
 
-    // Los ítems del kit que no existen en esta versión (no se dan).
+    // Los ítems del kit (en la base o en algún perfil) que no existen en esta versión (no se dan).
+    static List<String> kitProblems(GameConfig config) {
+        Set<String> problems = new LinkedHashSet<>(kitProblems(config.base()));
+        for (GameSettings profile : config.profiles().values()) {
+            problems.addAll(kitProblems(profile));
+        }
+        return List.copyOf(problems);
+    }
+
     static List<String> kitProblems(GameSettings settings) {
         List<String> problems = new ArrayList<>();
         for (StartRules.KitItem item : settings.start().kit()) {

@@ -85,3 +85,28 @@ ellos).
 | Versión | Paper 1.21.11 + Java 21 |
 | Aprobación | Claude fusiona el PR cuando el CI está verde (1 PR a la vez) |
 | Ritmo | Ventanas de 5 h, todos los días. Desde 2026-10-24: trabajo continuo hasta el límite de uso (al ponerse verde el CI, fusionar y seguir); la tarea programada de cada hora retoma cuando el límite se reinicia |
+
+## 7. Revisión para Demo, Cartilla Visual y Decisiones (2026-12-29)
+
+Con las Fases 0–3 terminadas (PR #30, 254 tests en verde), se auditó el repositorio completo frente a una
+partida real de demostración y frente a los referentes actuales (*BingoReloaded*, *Extremelyd1/minecraft-bingo*
+y *Yet Another Bingo* de fennifith).
+
+### Hallazgos antes de jugar una demo
+1. **Íconos en el mapa (`IconRegistry`):** solo había 8 ítems registrados a mano en matrices `8×8` (+ `*_INGOT`
+   en gris y `*_LOG`) e `IconLoader` estaba vacío; ~75 % de las 67 tareas por defecto caían en el cuadrado gris
+   `GENERIC_BLOCK` (incluso conjuntos como `"3 lanas de colores"` dibujaban dos cuadrados grises iguales).
+2. **Flujo de inicio y muerte (`StartActions`):** `config.yml` traía `dispersion: 0` y `limpiar_inventario: false`;
+   al activar limpieza/dispersión tampoco curaba vida/hambre/XP/efectos, no forzaba `SURVIVAL`, no ponía de día
+   ni fijaba el punto de reaparición en el spawn del equipo (al morir reaparecían en el spawn central del mundo).
+3. **Acceso rápido al detalle (`CardMenu`):** hacer clic derecho con el mapa en mano no abría `/bingo card`, y
+   aún era posible colgar la cartilla en un `ItemFrame`.
+
+### Decisiones del dueño (2026-12-29)
+| Tema | Decisión y motivo |
+|---|---|
+| Configuración de fábrica vs. Demo | **Base conservadora en `config.yml` + `perfiles:` (`demo`, `clasico`, `lockout`, `caos`)** para `/bingo start <perfil>`. Evita borrar inventarios por accidente a quien instale el plugin en un servidor survival existente y da control total en vivo durante una demo sin editar YAML (tarea 5.1 ✔) |
+| Cartilla en pantalla (Mapa vs. HUD) | **Enfoque híbrido (tareas 5.2 y 5.3):** (1) Resource Pack ligero servido automáticamente por Paper con fuente bitmap RGB + *negative space* en BossBar para fijar la cartilla en la **esquina superior izquierda o derecha** dejando la **mano izquierda libre** (escudo/tótem); (2) fallback automático al **mapa en mano izquierda con sprites `16×16` reales** para quien no cargue el Resource Pack (`PlayerResourcePackStatusEvent`) |
+| Visualización de conjuntos (`alguno`/`todos`) | **Carrusel animado:** la casilla rota cada ~1,5 s entre los objetos o logros que **aún faltan** del conjunto junto al contador de progreso (`1/3`) |
+| Evolución posterior (Fase 6) | Anotada en `PLAN.md`: modos al vuelo y GUI de lobby (6.1), `/coords` y `/bingo mochila` de equipo (6.2), recompensas *Bingo Roguelike* al completar casillas difíciles/líneas (6.3) y modos *Blitz* / *Niebla* (6.4) |
+| Flujo de trabajo | Igual que en `CLAUDE.md`: 1 tarea = 1 PR contra `master`, documentación y registro de decisiones al día, y fusión automática al ponerse verde el CI |

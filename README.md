@@ -7,12 +7,12 @@ minutos por defecto), gana quien tenga más casillas (o empatan los que tengan m
 
 | Comando | Qué hace |
 |---|---|
-| `/bingo start [cartilla] [semilla]` | Empieza la partida con todos los jugadores conectados (permiso `bingo.admin`, ops por defecto). Sin cartilla usa la por defecto de `cards.yml`; la semilla se anuncia y con la misma salen las mismas tareas |
+| `/bingo start [perfil] [cartilla] [semilla]` | Empieza la partida con todos los jugadores conectados (permiso `bingo.admin`, ops por defecto). Acepta un perfil de `config.yml` (`demo`, `clasico`, `lockout`, `caos`), una cartilla de `cards.yml` y una semilla en cualquier orden |
 | `/bingo stop` | Detiene la partida en curso (permiso `bingo.admin`) |
 | `/bingo pause` | Pausa la partida (el tiempo no corre y nadie se mueve) o la sigue (permiso `bingo.admin`) |
 | `/bingo reload` | Vuelve a leer `cards.yml` y `tasks/*.yml`; si tienen un error, dice dónde y sigue con los de antes (permiso `bingo.admin`) |
 | `/bingo map` | Vuelve a dar el mapa con la cartilla |
-| `/bingo card` | Abre la cartilla en un cofre, con el avance de cada casilla en su descripción |
+| `/bingo card` | Abre la cartilla en un cofre, con el avance de cada casilla en su descripción (también con clic derecho llevando el mapa en la mano principal) |
 | `/bingo item <id> [jugador]` | Da un ítem especial de `items.yml` (permiso `bingo.admin`) |
 | `/bingo conjunto <id> [jugador]` | Da todas las piezas de un conjunto de `sets.yml` (permiso `bingo.admin`) |
 | `/bingo logros` | Los logros: los que ya tienes y los que te faltan, con lo que piden |
@@ -38,11 +38,13 @@ La primera vez que arranca, el plugin crea en `plugins/AdaptiveBingo/`:
   nadie se mueve), minutos de partida (20; 0 = sin límite), PvP, una semilla fija opcional y el modo:
   `linea` (o `2 lineas`…), `carta llena`, `10 casillas`, `lockout` (la casilla es del primer equipo que la
   completa) o `tiempo` (gana quien tenga más al final; si empatan, quien llegó primero). Y cómo empieza:
-  `dispersion` (repartir a los equipos en círculo a N bloques del spawn), `borde` (borde del mundo durante la
-  partida), `limpiar_inventario` y un `kit` para cada jugador. Y cómo termina: un resumen en el chat (casillas
-  de cada equipo, las del ganador con el tiempo y quién, y el MVP), fuegos artificiales durante
-  `espera_final` segundos y, si se quiere, `volver_al_terminar` (cada uno a donde estaba al empezar) y
-  `limpiar_al_terminar`.
+  `dispersion` (repartir a los equipos en círculo a N bloques del spawn y fijar ahí su reaparición),
+  `borde` (borde del mundo durante la partida), `limpiar_inventario` (vacía inventario y prepara vida, hambre,
+  XP, efectos, modo supervivencia y hora de día) y un `kit` para cada jugador; además trae `perfiles` listos
+  (`demo`, `clasico`, `lockout`, `caos`) para `/bingo start <perfil>`. Y cómo termina: un resumen en el chat
+  (casillas de cada equipo, las del ganador con el tiempo y quién, y el MVP), fuegos artificiales durante
+  `espera_final` segundos y, si se quiere, `volver_al_terminar` (cada uno a donde estaba al empezar, con su
+  modo de juego y respawn anteriores) y `limpiar_al_terminar`.
 
 - `messages.yml`: todos los textos del juego (con colores `&` y variables `{jugador}`); si borras uno, vuelve
   el de por defecto.

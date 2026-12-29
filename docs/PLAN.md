@@ -77,3 +77,31 @@ Leyenda: `[ ]` pendiente · `[x]` hecha (se marca dentro del PR que la resuelve)
 - [ ] **4.1 Varias partidas a la vez** (arenas, mundo por partida, pregeneración de chunks).
 - [ ] **4.2 Despliegue** (Docker `itzg/minecraft-server`, backups, hosting).
 - [ ] **4.3 Red con lobby** (Velocity), solo si hay jugadores.
+
+## Fase 5 — Demo y Cartilla Visual (HUD Superior + Mapa 16×16)
+- [x] **5.1 Demo lista y perfiles de partida.** Base conservadora en `config.yml` más `perfiles:` (`demo`,
+  `clasico`, `lockout`, `caos`; heredan de la raíz) elegibles en `/bingo start [perfil] [cartilla] [semilla]`
+  con autocompletado; preparación limpia al iniciar con `limpiar_inventario` (vida, hambre, saturación, XP,
+  efectos, fuego, `SURVIVAL`, amanecer y clima despejado, con restauración de modo y respawn al volver);
+  reaparición en el punto de dispersión del equipo si muere sin cama nueva; clic derecho con el mapa en mano
+  principal (o agachado mirando al aire con mano vacía y mapa en la izquierda) abre `/bingo card` y bloquea
+  colgarlo en marcos.
+- [ ] **5.2 Sprites 16×16 reales en el mapa.** `IconLoader` con texturas `16×16` auténticas de todos los
+  `Material` de Paper 1.21.11 en paleta de mapa, `tintCompleted` real para atenuar casillas completas,
+  eliminación de los cuadrados grises genéricos y rotación de ítems pendientes en conjuntos al redibujar.
+- [ ] **5.3 Cartilla HUD en esquina superior (Resource Pack + híbrido).** Generador/servidor automático de
+  mini Resource Pack (~250 KB, fuente bitmap RGB + *negative space* en BossBar) con la cartilla fija arriba
+  a la izquierda o derecha y **mano izquierda libre**, marcos oficiales de logro, micro-emblemas por
+  condición (`Nether`, `Noche`, `Y<0`, `Sin morir`), **carrusel animado cada ~1,5 s** en conjuntos mostrando
+  los objetos/logros que aún faltan junto al contador `1/3`, `/bingo hud <izquierda|derecha|mapa|ocultar>`
+  y fallback automático al mapa `16×16` según `PlayerResourcePackStatusEvent`.
+
+## Fase 6 — Lobby, Sinergia de Equipo y Bingo Roguelike (Backlog acordado)
+- [ ] **6.1 Lobby y modos al vuelo.** Elegir modo de victoria directo en `/bingo start` y menú GUI de
+  pre-partida (selector de equipo, cartilla, perfil y reglas con clics).
+- [ ] **6.2 Sinergia de equipo.** Comando `/coords` (compartir coordenadas y dimensión al equipo) y
+  `/bingo mochila` (inventario virtual compartido por equipo para juntar materiales y piezas de conjuntos).
+- [ ] **6.3 Bingo Roguelike.** Recompensas activas al completar casillas difíciles (Tier A/S) o líneas
+  (ítems de Caos o cofre de elección de piezas de Conjunto).
+- [ ] **6.4 Modos dinámicos (Blitz y Niebla).** Modo *Blitz / Contrarreloj* (reloj corto por equipo que suma
+  segundos con cada casilla) y modo *Niebla (Fog of War)* (completar una casilla revela sus vecinas).

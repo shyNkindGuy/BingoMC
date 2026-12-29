@@ -10,6 +10,7 @@ import com.shyNkindguy.bingo.core.condition.NoDeath;
 import com.shyNkindguy.bingo.core.condition.TimeOfDay;
 import com.shyNkindguy.bingo.core.game.ChaosRules;
 import com.shyNkindguy.bingo.core.game.EndRules;
+import com.shyNkindguy.bingo.core.game.GameConfig;
 import com.shyNkindguy.bingo.core.game.GameSettings;
 import com.shyNkindguy.bingo.core.game.StartRules;
 import com.shyNkindguy.bingo.core.status.PlayerStatus;
@@ -40,6 +41,7 @@ import java.util.stream.Collectors;
 public final class CatalogParser {
 
     private static final Pattern KEY = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
+    private static final Pattern PROFILE_NAME = Pattern.compile("[a-z0-9_-]*[a-z_-][a-z0-9_-]*");
     private static final String MINECRAFT = "minecraft:";
 
     private static final Set<String> LIST_KEYS = Set.of("lista", "tier", "tareas");
@@ -69,9 +71,12 @@ public final class CatalogParser {
     private static final Set<String> CARDS_KEYS = Set.of("por_defecto", "cartillas");
     private static final Set<String> CARD_KEYS = Set.of("tamaño", "tamano", "listas");
     private static final Set<String> QUOTA_KEYS = Set.of("min", "max");
-    private static final Set<String> SETTINGS_KEYS = Set.of("cartilla", "cuenta_regresiva", "duracion", "pvp",
+    private static final Set<String> PROFILE_KEYS = Set.of("cartilla", "cuenta_regresiva", "duracion", "pvp",
             "semilla", "modo", "dispersion", "borde", "limpiar_inventario", "kit",
             "espera_final", "volver_al_terminar", "limpiar_al_terminar", "caos", "estados");
+    private static final Set<String> SETTINGS_KEYS = Set.of("cartilla", "cuenta_regresiva", "duracion", "pvp",
+            "semilla", "modo", "dispersion", "borde", "limpiar_inventario", "kit",
+            "espera_final", "volver_al_terminar", "limpiar_al_terminar", "caos", "estados", "perfiles");
     private static final Set<String> KIT_KEYS = Set.of("item", "cantidad");
 
     private CatalogParser() {
@@ -366,53 +371,89 @@ public final class CatalogParser {
         return new CardSpec(name, size, quotas);
     }
 
-    // config.yml: cómo se juega. Lo que falte queda como en GameSettings.DEFAULT; un archivo vacío (o todo
-    // comentado) es la configuración por defecto. La cartilla tiene que existir en `catalog`.
-    public static GameSettings parseSettings(String file, Object root, Catalog catalog) {
-        if (root == null) return GameSettings.DEFAULT;
+    // config.yml: la configuración base y los perfiles opcionales (`perfiles:`), donde cada perfil parte de
+    // la base y cambia solo lo que pone. Un archivo vacío (o todo comentado) es GameConfig.DEFAULT.
+    public static GameConfig parseConfig(String file, Object root, Catalog catalog) {
+        if (root == null) return GameConfig.DEFAULT;
         Map<String, Object> map = map(root, file);
         checkKeys(map, SETTINGS_KEYS, file);
-        GameSettings defaults = GameSettings.DEFAULT;
+        GameSettings base = parseSettingsMap(file, map, catalog, GameSettings.DEFAULT);
 
-        String card = map.containsKey("cartilla") ? text(map.get("cartilla"), file + ": cartilla") : defaults.card();
+        Object rawProfiles = map.get("perfiles");
+        if (rawProfiles == null) return new GameConfig(base, Map.of());
+        Map<String, Object> profileEntries = map(rawProfiles, file + ": perfiles");
+
+        Set<String> cardNamesLower = catalog.cards().keySet().stream()
+                .map(card -> card.toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        Map<String, GameSettings> profiles = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : profileEntries.entrySet()) {
+            String rawName = entry.getKey().trim();
+            String name = rawName.toLowerCase(Locale.ROOT);
+            String where = file + ", perfil " + rawName;
+            if (!PROFILE_NAME.matcher(name).matches()) {
+                throw error(where, "el nombre tiene que usar letras minúsculas, números, _ o - (y no ser solo números)");
+            }
+            if (cardNamesLower.contains(name)) {
+                throw error(where, "ya existe una cartilla con ese nombre en cards.yml");
+            }
+            if (profiles.containsKey(name)) {
+                throw error(where, "está repetido");
+            }
+            Map<String, Object> profileMap = map(entry.getValue(), where);
+            checkKeys(profileMap, PROFILE_KEYS, where);
+            profiles.put(name, parseSettingsMap(where, profileMap, catalog, base));
+        }
+        return new GameConfig(base, profiles);
+    }
+
+    // config.yml: cómo se juega por defecto (la raíz, sin mirar los perfiles).
+    public static GameSettings parseSettings(String file, Object root, Catalog catalog) {
+        return parseConfig(file, root, catalog).base();
+    }
+
+    private static GameSettings parseSettingsMap(String where, Map<String, Object> map, Catalog catalog,
+                                                 GameSettings defaults) {
+        String card = map.containsKey("cartilla") ? text(map.get("cartilla"), where + ": cartilla") : defaults.card();
         if (card != null && !catalog.cards().containsKey(card)) {
-            throw error(file + ": cartilla", "no existe la cartilla " + card + " en cards.yml (hay: "
+            throw error(where + ": cartilla", "no existe la cartilla " + card + " en cards.yml (hay: "
                     + String.join(", ", catalog.cards().keySet()) + ")");
         }
         int countdown = map.containsKey("cuenta_regresiva")
-                ? nonNegative(map.get("cuenta_regresiva"), file + ": cuenta_regresiva") : defaults.countdownSeconds();
+                ? nonNegative(map.get("cuenta_regresiva"), where + ": cuenta_regresiva") : defaults.countdownSeconds();
         if (countdown > GameSettings.MAX_COUNTDOWN) {
-            throw error(file + ": cuenta_regresiva", "como mucho " + GameSettings.MAX_COUNTDOWN + " segundos (vino " + countdown + ")");
+            throw error(where + ": cuenta_regresiva", "como mucho " + GameSettings.MAX_COUNTDOWN + " segundos (vino " + countdown + ")");
         }
         int duration = map.containsKey("duracion")
-                ? nonNegative(map.get("duracion"), file + ": duracion") : defaults.durationMinutes();
+                ? nonNegative(map.get("duracion"), where + ": duracion") : defaults.durationMinutes();
         if (duration > GameSettings.MAX_DURATION) {
-            throw error(file + ": duracion", "como mucho " + GameSettings.MAX_DURATION + " minutos (vino " + duration + ")");
+            throw error(where + ": duracion", "como mucho " + GameSettings.MAX_DURATION + " minutos (vino " + duration + ")");
         }
-        boolean pvp = map.containsKey("pvp") ? yesNo(map.get("pvp"), file + ": pvp") : defaults.pvp();
-        Long seed = map.containsKey("semilla") ? seed(map.get("semilla"), file + ": semilla") : defaults.seed();
+        boolean pvp = map.containsKey("pvp") ? yesNo(map.get("pvp"), where + ": pvp") : defaults.pvp();
+        Long seed = map.containsKey("semilla") ? seed(map.get("semilla"), where + ": semilla") : defaults.seed();
         WinMode mode = defaults.mode();
         if (map.containsKey("modo")) {
             try {
-                mode = WinMode.parse(text(map.get("modo"), file + ": modo"));
+                mode = WinMode.parse(text(map.get("modo"), where + ": modo"));
             } catch (IllegalArgumentException e) {
-                throw error(file + ": modo", e.getMessage());
+                throw error(where + ": modo", e.getMessage());
             }
         }
         if (mode instanceof WinMode.TimeOnly && duration == 0) {
-            throw error(file + ": modo", "por tiempo hace falta una duracion (minutos) mayor que 0");
+            throw error(where + ": modo", "por tiempo hace falta una duracion (minutos) mayor que 0");
         }
         if (card != null) {
             String problem = mode.problemWith(catalog.cards().get(card).size());
-            if (problem != null) throw error(file + ": modo", mode.description() + " no se puede: " + problem);
+            if (problem != null) throw error(where + ": modo", mode.description() + " no se puede: " + problem);
         }
-        return new GameSettings(card, countdown, duration, pvp, seed, mode, startRules(file, map), endRules(file, map),
-                chaosRules(file, map));
+        return new GameSettings(card, countdown, duration, pvp, seed, mode,
+                startRules(where, map, defaults.start()),
+                endRules(where, map, defaults.end()),
+                chaosRules(where, map, defaults.chaos()));
     }
 
     // espera_final, volver_al_terminar y limpiar_al_terminar: cómo termina la partida.
-    private static EndRules endRules(String file, Map<String, Object> map) {
-        EndRules defaults = EndRules.DEFAULT;
+    private static EndRules endRules(String file, Map<String, Object> map, EndRules defaults) {
         int wait = map.containsKey("espera_final")
                 ? nonNegative(map.get("espera_final"), file + ": espera_final") : defaults.waitSeconds();
         if (wait > EndRules.MAX_WAIT) {
@@ -442,8 +483,8 @@ public final class CatalogParser {
     }
 
     // caos: cada cuántos minutos se reparte un ítem especial (0 = apagado).
-    private static ChaosRules chaosRules(String file, Map<String, Object> map) {
-        if (!map.containsKey("caos")) return ChaosRules.DEFAULT;
+    private static ChaosRules chaosRules(String file, Map<String, Object> map, ChaosRules defaults) {
+        if (!map.containsKey("caos")) return defaults;
         int minutes = nonNegative(map.get("caos"), file + ": caos");
         if (minutes > ChaosRules.MAX_MINUTES) {
             throw error(file + ": caos", "como mucho " + ChaosRules.MAX_MINUTES + " minutos (vino " + minutes + ")");
@@ -452,8 +493,7 @@ public final class CatalogParser {
     }
 
     // dispersion, borde, limpiar_inventario y kit: cómo empieza la partida.
-    private static StartRules startRules(String file, Map<String, Object> map) {
-        StartRules defaults = StartRules.DEFAULT;
+    private static StartRules startRules(String file, Map<String, Object> map, StartRules defaults) {
         int scatter = map.containsKey("dispersion")
                 ? nonNegative(map.get("dispersion"), file + ": dispersion") : defaults.scatterRadius();
         if (scatter > StartRules.MAX_SCATTER) {
@@ -471,21 +511,27 @@ public final class CatalogParser {
         boolean clear = map.containsKey("limpiar_inventario")
                 ? yesNo(map.get("limpiar_inventario"), file + ": limpiar_inventario") : defaults.clearInventory();
 
-        List<StartRules.KitItem> kit = new ArrayList<>();
-        Object rawKit = map.get("kit");
-        if (rawKit instanceof List<?> entries) {
-            for (int i = 0; i < entries.size(); i++) {
-                String where = file + ", kit " + (i + 1);
-                Map<String, Object> entry = map(entries.get(i), where);
-                checkKeys(entry, KIT_KEYS, where);
-                String item = key(required(entry, "item", where), where + ": item");
-                int amount = entry.containsKey("cantidad") ? positive(entry.get("cantidad"), where + ": cantidad") : 1;
-                kit.add(new StartRules.KitItem(item, amount));
+        List<StartRules.KitItem> kit;
+        if (map.containsKey("kit")) {
+            kit = new ArrayList<>();
+            Object rawKit = map.get("kit");
+            if (rawKit instanceof List<?> entries) {
+                for (int i = 0; i < entries.size(); i++) {
+                    String where = file + ", kit " + (i + 1);
+                    Map<String, Object> entry = map(entries.get(i), where);
+                    checkKeys(entry, KIT_KEYS, where);
+                    String item = key(required(entry, "item", where), where + ": item");
+                    int amount = entry.containsKey("cantidad") ? positive(entry.get("cantidad"), where + ": cantidad") : 1;
+                    kit.add(new StartRules.KitItem(item, amount));
+                }
+            } else if (rawKit != null) {
+                throw error(file + ": kit", "tiene que ser una lista (líneas con -)");
             }
-        } else if (rawKit != null) {
-            throw error(file + ": kit", "tiene que ser una lista (líneas con -)");
+        } else {
+            kit = defaults.kit();
         }
-        List<PlayerStatus> statuses = map.containsKey("estados") ? statuses(map.get("estados"), file + ": estados") : List.of();
+        List<PlayerStatus> statuses = map.containsKey("estados")
+                ? statuses(map.get("estados"), file + ": estados") : defaults.statuses();
         return new StartRules(scatter, border, clear, kit, statuses);
     }
 

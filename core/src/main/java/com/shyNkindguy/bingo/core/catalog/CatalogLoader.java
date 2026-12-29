@@ -1,6 +1,7 @@
 package com.shyNkindguy.bingo.core.catalog;
 
 import com.shyNkindguy.bingo.core.achievement.Achievement;
+import com.shyNkindguy.bingo.core.game.GameConfig;
 import com.shyNkindguy.bingo.core.game.GameSettings;
 import com.shyNkindguy.bingo.core.item.SpecialItem;
 import com.shyNkindguy.bingo.core.status.ItemSet;
@@ -76,12 +77,17 @@ public final class CatalogLoader {
         return CatalogParser.parseCatalog(CARDS_FILE, read(CARDS_FILE, () -> openDefault(CARDS_FILE)), lists);
     }
 
-    // config.yml de la carpeta; si no está, la configuración por defecto.
-    public static GameSettings settingsFromDirectory(Path dir, Catalog catalog) {
+    // config.yml de la carpeta (base + perfiles); si no está, la configuración por defecto.
+    public static GameConfig configFromDirectory(Path dir, Catalog catalog) {
         Path config = dir.resolve(CONFIG_FILE);
-        if (!Files.isRegularFile(config)) return GameSettings.DEFAULT;
-        return CatalogParser.parseSettings(CONFIG_FILE,
+        if (!Files.isRegularFile(config)) return GameConfig.DEFAULT;
+        return CatalogParser.parseConfig(CONFIG_FILE,
                 read(CONFIG_FILE, () -> Files.newBufferedReader(config, StandardCharsets.UTF_8)), catalog);
+    }
+
+    // config.yml de la carpeta (solo la base); si no está, la configuración por defecto.
+    public static GameSettings settingsFromDirectory(Path dir, Catalog catalog) {
+        return configFromDirectory(dir, catalog).base();
     }
 
     // messages.yml de la carpeta encima de los textos por defecto; si no está, los por defecto.
@@ -130,8 +136,12 @@ public final class CatalogLoader {
         return SetParser.parse(SETS_FILE, read(SETS_FILE, () -> openDefault(SETS_FILE)));
     }
 
+    public static GameConfig defaultConfig(Catalog catalog) {
+        return CatalogParser.parseConfig(CONFIG_FILE, read(CONFIG_FILE, () -> openDefault(CONFIG_FILE)), catalog);
+    }
+
     public static GameSettings defaultSettings(Catalog catalog) {
-        return CatalogParser.parseSettings(CONFIG_FILE, read(CONFIG_FILE, () -> openDefault(CONFIG_FILE)), catalog);
+        return defaultConfig(catalog).base();
     }
 
     // Copia los YAML por defecto que falten: config.yml, messages.yml, cards.yml, achievements.yml, items.yml y

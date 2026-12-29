@@ -56,5 +56,54 @@ caos: 0
 estados: []
 
 # Semilla fija: con la misma salen siempre las mismas tareas. Si falta, una al azar en cada partida
-# (se anuncia al empezar). /bingo start <cartilla> <semilla> la cambia para una partida.
+# (se anuncia al empezar). /bingo start [perfil] [cartilla] [semilla] la cambia para una partida.
 # semilla: 12345
+
+# Perfiles para /bingo start <perfil> [cartilla] [semilla]: cada uno toma lo de arriba y cambia solo lo que
+# ponga acá (la base queda conservadora para no borrar inventarios por accidente en un servidor survival).
+# Puedes editarlos o agregar los tuyos; ningún perfil puede llamarse igual que una cartilla de cards.yml.
+perfiles:
+  demo:
+    cartilla: rapida
+    duracion: 10
+    dispersion: 150
+    borde: 1500
+    limpiar_inventario: true
+    volver_al_terminar: true
+    limpiar_al_terminar: true
+    caos: 2
+    kit:
+      - { item: bread, cantidad: 8 }
+      - { item: stone_axe }
+
+  clasico:
+    cartilla: normal
+    duracion: 20
+    modo: linea
+    dispersion: 250
+    borde: 2500
+    limpiar_inventario: true
+    volver_al_terminar: true
+    limpiar_al_terminar: true
+
+  lockout:
+    cartilla: normal
+    duracion: 25
+    modo: lockout
+    pvp: true
+    dispersion: 250
+    borde: 2500
+    limpiar_inventario: true
+    volver_al_terminar: true
+    limpiar_al_terminar: true
+
+  caos:
+    cartilla: normal
+    duracion: 20
+    dispersion: 200
+    borde: 2000
+    limpiar_inventario: true
+    volver_al_terminar: true
+    limpiar_al_terminar: true
+    caos: 2
+    estados: [velocidad, vision_nocturna]
