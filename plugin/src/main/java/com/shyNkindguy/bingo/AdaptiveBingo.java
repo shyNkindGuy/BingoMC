@@ -141,7 +141,8 @@ public final class AdaptiveBingo extends JavaPlugin {
                 if (player == null) continue;
                 if (hudService.usesHud(player)) {
                     hudService.refresh(player);
-                } else {
+                }
+                if (!hudService.usesHud(player) || mapManager.hasMap(player)) {
                     mapManager.invalidate(player);
                 }
             }

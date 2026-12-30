@@ -211,6 +211,11 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         Bukkit.broadcastMessage(Texts.get("inicio.detalle", "perfil", profileLabel, "cartilla", cardName, "lado", size,
                 "semilla", usedSeed, "modo", used.mode().description(), "duracion", duration,
                 "pvp", used.pvp() ? "" : Texts.get("inicio.sin_pvp")));
+        if (ready.profile() == null && !config.profiles().isEmpty()
+                && used.start().scatterRadius() == 0 && !used.start().clearInventory()) {
+            sender.sendMessage(Texts.get("inicio.aviso_sin_perfil",
+                    "perfiles", String.join(", ", config.profiles().keySet())));
+        }
         if (!game.start(Bukkit.getOnlinePlayers(), tasks, used)) {
             sender.sendMessage(Texts.get("inicio.no_se_pudo"));
             return;
@@ -405,7 +410,11 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(Texts.get("comando.solo_jugador"));
             return;
         }
-        mapManager.giveMap(player);
+        if (hudService.usesHud(player)) {
+            mapManager.giveMapToInventory(player);
+        } else {
+            mapManager.giveMap(player);
+        }
         player.sendMessage(Texts.get("mapa.dado"));
     }
 

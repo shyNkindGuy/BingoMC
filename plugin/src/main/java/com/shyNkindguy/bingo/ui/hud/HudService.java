@@ -174,18 +174,27 @@ public class HudService {
             offerPack(player);
         }
         if (game.inGame() && game.getCard(player) != null) {
-            deliverCard(player);
+            applyMode(player, false);
         }
     }
 
-    // Entrega o actualiza la cartilla según el modo activo del jugador (HUD superior con mano libre vs mapa 16×16).
+    // Entrega inicial o al reaparecer: con HUD activo muestra la cartilla arriba y además deja el mapa en la hotbar
+    // (mano izquierda libre) para abrir /bingo card con clic derecho; sin pack o en modo `mapa`, va en la offhand.
     public void deliverCard(Player player) {
+        applyMode(player, true);
+    }
+
+    private void applyMode(Player player, boolean giveInitialMap) {
         if (!game.inGame() || game.getCard(player) == null) {
             hide(player);
             return;
         }
         if (usesHud(player)) {
-            mapManager.removeMap(player);
+            if (mapManager.hasMapInOffHand(player)) {
+                mapManager.giveMapToInventory(player);
+            } else if (giveInitialMap && !mapManager.hasMap(player)) {
+                mapManager.giveMapToInventory(player);
+            }
             refresh(player);
         } else {
             hide(player);

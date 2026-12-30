@@ -47,7 +47,7 @@ public final class IconLoader {
     private static final String CACHE_FILE = "cache/icons-" + MC_VERSION + ".bin";
     private static final String HUD_CACHE_FILE = "cache/hud-textures-" + MC_VERSION + ".bin";
     private static final int CACHE_MAGIC = 0x41424931; // "ABI1"
-    private static final int HUD_CACHE_MAGIC = 0x41424831; // "ABH1"
+    private static final int HUD_CACHE_MAGIC = 0x41424832; // "ABH2"
     private static final int ALPHA_THRESHOLD = 96;
 
     public record ExtractedAssets(Map<String, byte[][]> mapIcons, Map<String, ClientTextureRef> hudTextures) {
@@ -265,9 +265,7 @@ public final class IconLoader {
                 }
             }
         }
-        float scale = (float) HUD_ITEM_HEIGHT / (float) frameH;
-        int advance = (int) (0.5D + (double) ((float) actualWidth * scale)) + 1;
-        return new ClientTextureRef("minecraft:" + relativePath + ".png", frames, advance);
+        return new ClientTextureRef("minecraft:" + relativePath + ".png", frames, actualWidth, frameH);
     }
 
     private static ClientTextureRef toClientTextureRef(String relativePath, byte[] png) {
@@ -424,7 +422,8 @@ public final class IconLoader {
                 out.writeUTF(entry.getKey());
                 out.writeUTF(entry.getValue().clientFile());
                 out.writeInt(entry.getValue().frames());
-                out.writeInt(entry.getValue().advanceAt14());
+                out.writeInt(entry.getValue().actualWidth());
+                out.writeInt(entry.getValue().frameHeight());
             }
         }
         Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -437,7 +436,7 @@ public final class IconLoader {
             if (count < 0 || count > 10_000) throw new IOException("Cantidad de referencias HUD fuera de rango: " + count);
             Map<String, ClientTextureRef> refs = new LinkedHashMap<>(count);
             for (int i = 0; i < count; i++) {
-                refs.put(in.readUTF(), new ClientTextureRef(in.readUTF(), in.readInt(), in.readInt()));
+                refs.put(in.readUTF(), new ClientTextureRef(in.readUTF(), in.readInt(), in.readInt(), in.readInt()));
             }
             return refs;
         }

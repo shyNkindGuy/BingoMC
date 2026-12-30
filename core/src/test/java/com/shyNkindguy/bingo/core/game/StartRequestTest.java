@@ -63,9 +63,9 @@ class StartRequestTest {
 
     @Test
     void autocompletaPerfilesYCartillasSegunLoEscrito() {
-        assertEquals(List.of("demo", "clasico", "lockout", "caos", "normal", "rapida"),
+        assertEquals(List.of("demo", "clasico", "lockout", "caos", "normal", "media", "rapida"),
                 StartRequest.suggestions(CATALOGO, CONFIG, new String[]{"start", ""}));
-        assertEquals(List.of("normal", "rapida"),
+        assertEquals(List.of("normal", "media", "rapida"),
                 StartRequest.suggestions(CATALOGO, CONFIG, new String[]{"start", "demo", ""}));
         assertEquals(List.of("demo", "clasico", "lockout", "caos"),
                 StartRequest.suggestions(CATALOGO, CONFIG, new String[]{"start", "rapida", ""}));

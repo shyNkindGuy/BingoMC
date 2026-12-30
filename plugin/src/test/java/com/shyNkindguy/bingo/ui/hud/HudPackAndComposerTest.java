@@ -174,6 +174,18 @@ class HudPackAndComposerTest {
         Component component = HudComposer.composeComponent(card, HudMode.LEFT, 0, pack.glyphs());
         assertEquals(HudComposer.FONT_KEY, component.font());
         assertEquals(ShadowColor.none(), component.shadowColor());
+
+        // Cartilla 3×3 (escala LARGE 27×27) y 4×4 (`media`, escala NORMAL 18×18) también mantienen avance neto 0 px.
+        BingoCard card3x3 = new BingoCard(catalog.generate("rapida", new Random(7), t -> true), new Random(7));
+        BingoCard card4x4 = new BingoCard(catalog.generate("media", new Random(11), t -> true), new Random(11));
+        assertEquals(3, card3x3.getSize());
+        assertEquals(4, card4x4.getSize());
+        assertEquals(HudGlyphTable.Scale.LARGE, HudGlyphTable.Scale.forCardSize(3));
+        assertEquals(HudGlyphTable.Scale.NORMAL, HudGlyphTable.Scale.forCardSize(4));
+        for (HudMode mode : List.of(HudMode.LEFT, HudMode.RIGHT)) {
+            assertEquals(0, pack.glyphs().totalAdvance(HudComposer.composeRaw(card3x3, mode, 0, pack.glyphs())));
+            assertEquals(0, pack.glyphs().totalAdvance(HudComposer.composeRaw(card4x4, mode, 0, pack.glyphs())));
+        }
     }
 
     private static BingoCell findCell(BingoCard card, String taskId) {

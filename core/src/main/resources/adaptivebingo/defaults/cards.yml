@@ -13,6 +13,12 @@ cartillas:
       basicos:   { min: 8, max: 12 }
       medios:    { min: 8, max: 14 }
       dificiles: { min: 2, max: 4 }
+  media:
+    tamaño: 4
+    listas:
+      basicos:   { min: 6, max: 8 }
+      medios:    { min: 6, max: 8 }
+      dificiles: { min: 1, max: 3 }
   rapida:
     tamaño: 3
     listas:

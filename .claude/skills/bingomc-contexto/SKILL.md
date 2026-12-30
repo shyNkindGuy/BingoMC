@@ -133,7 +133,12 @@ personal, con idea de llegar a servidor. Todo en español (commits, mensajes, do
   `HudComposer` componen la grilla N×N en `BossBar.Color.PURPLE` invisible con `ShadowColor.none()` y avance neto
   `0 px`, marcos dentados de logro, 7 emblemas de condición y carrusel de conjuntos cada 1,5 s). `HudService` ofrece
   el pack al entrar, deja la mano izquierda libre si carga o entrega el mapa `16×16` de respaldo según
-  `PlayerResourcePackStatusEvent`, y suma `/bingo hud [izquierda|derecha|mapa|ocultar]`. **Fase 5 completa.** (PR #33).
+  `PlayerResourcePackStatusEvent`, y suma `/bingo hud [izquierda|derecha|mapa|ocultar]` (PR #33).
+- 2026-12-30 · tarea **5.4**: pulido tras la primera prueba en vivo (GCP). HUD más arrimado a la esquina
+  (`EDGE_OFFSET = 236`), escala `LARGE` (`27×27`, `ClientTextureRef.advanceAt`) para `3×3`, cartilla intermedia
+  `media` (`4×4`) en `cards.yml`, mapa inicial en slot 9 (mano izquierda libre) incluso con HUD activo con descarte
+  limpio al tirarlo (`Q`) y recuperación con `/bingo map`, regreso inmediato al lobby con curación al usar
+  `/bingo stop` (`BingoGame.wasAborted`, `EndActions`) y aviso en chat al iniciar sin perfil. **Fase 5 completa.** (PR #34).
 
 ## Decisiones (no volver a preguntar)
 | Tema | Decisión |

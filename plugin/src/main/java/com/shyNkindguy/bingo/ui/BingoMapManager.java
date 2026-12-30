@@ -45,7 +45,47 @@ public class BingoMapManager {
     }
 
     public void giveMap(Player player) {
+        ItemStack mapItem = createMapItem(player);
+        // offhand: sin cartillas repetidas, y lo que había en la mano izquierda no se pierde
+        PlayerInventory inventory = player.getInventory();
+        removeMapsFrom(inventory);
+        ItemStack previous = inventory.getItemInOffHand();
+        inventory.setItemInOffHand(mapItem);
+        if (!previous.getType().isAir()) {
+            // pasa al inventario; si no entra, se suelta a los pies del jugador
+            for (ItemStack leftover : inventory.addItem(previous).values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+            }
+        }
+    }
 
+    // Entrega el mapa en la hotbar/inventario dejando la mano izquierda 100 % libre (ideal con HUD activo).
+    public void giveMapToInventory(Player player) {
+        ItemStack mapItem = createMapItem(player);
+        PlayerInventory inventory = player.getInventory();
+        removeMapsFrom(inventory);
+        ItemStack slot8 = inventory.getItem(8);
+        if (slot8 == null || slot8.getType().isAir()) {
+            inventory.setItem(8, mapItem);
+            return;
+        }
+        for (ItemStack leftover : inventory.addItem(mapItem).values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+        }
+    }
+
+    public boolean hasMap(Player player) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (isBingoMap(item)) return true;
+        }
+        return false;
+    }
+
+    public boolean hasMapInOffHand(Player player) {
+        return isBingoMap(player.getInventory().getItemInOffHand());
+    }
+
+    private ItemStack createMapItem(Player player) {
         MapView map = maps.computeIfAbsent(
                 player.getUniqueId(),
                 id -> Bukkit.createMap(player.getWorld())
@@ -61,18 +101,7 @@ public class BingoMapManager {
         meta.setLore(List.of(Texts.get("mapa.lore")));
         meta.getPersistentDataContainer().set(cardKey, PersistentDataType.BYTE, (byte) 1);
         mapItem.setItemMeta(meta);
-
-        // offhand: sin cartillas repetidas, y lo que había en la mano izquierda no se pierde
-        PlayerInventory inventory = player.getInventory();
-        removeMapsFrom(inventory);
-        ItemStack previous = inventory.getItemInOffHand();
-        inventory.setItemInOffHand(mapItem);
-        if (!previous.getType().isAir()) {
-            // pasa al inventario; si no entra, se suelta a los pies del jugador
-            for (ItemStack leftover : inventory.addItem(previous).values()) {
-                player.getWorld().dropItemNaturally(player.getLocation(), leftover);
-            }
-        }
+        return mapItem;
     }
 
     public boolean isBingoMap(ItemStack item) {
@@ -80,7 +109,7 @@ public class BingoMapManager {
         return item.getItemMeta().getPersistentDataContainer().has(cardKey, PersistentDataType.BYTE);
     }
 
-    // Quita la cartilla del inventario de un jugador (p. ej. al pasar a la vista HUD con mano izquierda libre).
+    // Quita la cartilla del inventario de un jugador (p. ej. al pasar a la vista oculta).
     public void removeMap(Player player) {
         removeMapsFrom(player.getInventory());
     }
