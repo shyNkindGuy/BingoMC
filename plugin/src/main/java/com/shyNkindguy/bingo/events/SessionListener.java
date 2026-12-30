@@ -10,6 +10,7 @@ import com.shyNkindguy.bingo.ui.CardMenu;
 import com.shyNkindguy.bingo.ui.ReadOnlyMenu;
 import com.shyNkindguy.bingo.ui.TeamColors;
 import com.shyNkindguy.bingo.ui.Texts;
+import com.shyNkindguy.bingo.ui.hud.HudService;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
@@ -30,7 +31,10 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -42,23 +46,40 @@ import java.util.Set;
 import java.util.UUID;
 
 // Las reglas de la partida que no son de las tareas: durante la cuenta regresiva y en pausa nadie se mueve, rompe,
-// pone, agarra ni recibe daño; sin PvP los jugadores no se pegan (y nunca a su equipo); quien entra con la
-// partida empezada recibe su cartilla; clic derecho con el mapa abre /bingo card; al morir sin cama reaparece en el
-// punto de su equipo; y `#mensaje` en el chat va solo al equipo.
+// pone, agarra ni recibe daño; sin PvP los jugadores no se pegan (y nunca a su equipo); quien entra recibe el
+// Resource Pack opcional del HUD (y si hay partida en curso, su cartilla en HUD o mapa); clic derecho con el mapa abre
+// /bingo card; al morir sin cama reaparece en el punto de su equipo; y `#mensaje` en el chat va solo al equipo.
 public class SessionListener implements Listener {
     private final Plugin plugin;
     private final BingoGame game;
     private final BingoMapManager mapManager;
+    private final HudService hudService;
     private final BingoScoreBoard scoreboard;
     private final StartActions startActions;
 
-    public SessionListener(Plugin plugin, BingoGame game, BingoMapManager mapManager, BingoScoreBoard scoreboard,
-                           StartActions startActions) {
+    public SessionListener(Plugin plugin, BingoGame game, BingoMapManager mapManager, HudService hudService,
+                           BingoScoreBoard scoreboard, StartActions startActions) {
         this.plugin = plugin;
         this.game = game;
         this.mapManager = mapManager;
+        this.hudService = hudService;
         this.scoreboard = scoreboard;
         this.startActions = startActions;
+    }
+
+    @EventHandler
+    public void onLogin(PlayerLoginEvent event) {
+        hudService.rememberLoginHost(event.getPlayer().getUniqueId(), event.getHostname());
+    }
+
+    @EventHandler
+    public void onResourcePackStatus(PlayerResourcePackStatusEvent event) {
+        hudService.onPackStatus(event.getPlayer(), event.getID(), event.getStatus());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        hudService.onQuit(event.getPlayer());
     }
 
     private boolean frozen(Player player) {
@@ -190,6 +211,9 @@ public class SessionListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) hudService.offerPack(player);
+        });
         if (!game.inGame()) return;
 
         boolean isNew = !game.isParticipant(player);
@@ -200,7 +224,7 @@ public class SessionListener implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!player.isOnline() || game.getCard(player) != card) return;
             if (isNew) startActions.joinLate(player);
-            mapManager.giveMap(player);
+            hudService.deliverCard(player);
             scoreboard.show(player);
             if (isNew) {
                 player.sendMessage(Texts.get("partida.entraste"));

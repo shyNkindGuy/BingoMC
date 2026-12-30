@@ -36,16 +36,22 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 // Obtiene y cachea los sprites 16×16 reales de Minecraft 1.21.11 convirtiendo las texturas oficiales del
-// cliente (descargadas una sola vez de Mojang) a bytes de MapPalette en `plugins/AdaptiveBingo/cache/`.
-// Así el repositorio no redistribuye PNGs con copyright de Mojang y el servidor carga ~1.480 íconos en ~3 ms.
+// cliente (descargadas una sola vez de Mojang) a bytes de MapPalette en `plugins/AdaptiveBingo/cache/`, junto con
+// las referencias `ClientTextureRef` (ruta en el cliente + cuadros + avance en px) para la fuente del HUD superior.
 public final class IconLoader {
 
     public static final int ICON_SIZE = 16;
+    public static final int HUD_ITEM_HEIGHT = 14;
     private static final String MC_VERSION = "1.21.11";
     private static final String MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     private static final String CACHE_FILE = "cache/icons-" + MC_VERSION + ".bin";
+    private static final String HUD_CACHE_FILE = "cache/hud-textures-" + MC_VERSION + ".bin";
     private static final int CACHE_MAGIC = 0x41424931; // "ABI1"
+    private static final int HUD_CACHE_MAGIC = 0x41424831; // "ABH1"
     private static final int ALPHA_THRESHOLD = 96;
+
+    public record ExtractedAssets(Map<String, byte[][]> mapIcons, Map<String, ClientTextureRef> hudTextures) {
+    }
 
     private static final Pattern VERSION_URL = Pattern.compile(
             "\"id\"\\s*:\\s*\"" + Pattern.quote(MC_VERSION) + "\".*?\"url\"\\s*:\\s*\"([^\"]+)\"", Pattern.DOTALL);
@@ -65,12 +71,16 @@ public final class IconLoader {
     // Carga el caché si ya está en disco; si no, lo arma en segundo plano y avisa en el hilo principal (`onLoaded`).
     public static void loadAsync(Plugin plugin, Runnable onLoaded) {
         Path cache = plugin.getDataFolder().toPath().resolve(CACHE_FILE);
+        Path hudCache = plugin.getDataFolder().toPath().resolve(HUD_CACHE_FILE);
         Logger log = plugin.getLogger();
-        if (Files.isRegularFile(cache)) {
+        if (Files.isRegularFile(cache) && Files.isRegularFile(hudCache)) {
             try {
                 Map<String, byte[][]> icons = readCache(cache);
+                Map<String, ClientTextureRef> hudRefs = readHudCache(hudCache);
                 int registered = IconRegistry.registerLoaded(icons);
-                log.info("Íconos 16×16 del mapa cargados desde caché: " + registered);
+                IconRegistry.registerClientTextures(hudRefs);
+                log.info("Íconos 16×16 del mapa y metadatos del HUD cargados desde caché: " + registered);
+                if (onLoaded != null) onLoaded.run();
                 return;
             } catch (IOException e) {
                 log.warning("Caché de íconos dañado, se volverá a generar: " + e.getMessage());
@@ -79,10 +89,12 @@ public final class IconLoader {
 
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
-                Map<String, byte[][]> icons = downloadAndExtract();
-                writeCache(cache, icons);
+                ExtractedAssets assets = downloadAndExtract();
+                writeCache(cache, assets.mapIcons());
+                writeHudCache(hudCache, assets.hudTextures());
                 Bukkit.getScheduler().runTask(plugin, () -> {
-                    int registered = IconRegistry.registerLoaded(icons);
+                    int registered = IconRegistry.registerLoaded(assets.mapIcons());
+                    IconRegistry.registerClientTextures(assets.hudTextures());
                     log.info("Íconos 16×16 oficiales de Minecraft " + MC_VERSION + " listos: " + registered);
                     if (onLoaded != null) onLoaded.run();
                 });
@@ -93,7 +105,7 @@ public final class IconLoader {
         });
     }
 
-    private static Map<String, byte[][]> downloadAndExtract() throws IOException, InterruptedException {
+    private static ExtractedAssets downloadAndExtract() throws IOException, InterruptedException {
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         String manifest = fetchString(http, MANIFEST_URL);
         Matcher versionMatcher = VERSION_URL.matcher(manifest);
@@ -108,7 +120,7 @@ public final class IconLoader {
         HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
         if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode() + " bajando client.jar");
         try (InputStream body = new BufferedInputStream(response.body())) {
-            return extractFromClientJar(body);
+            return extractAssetsFromClientJar(body);
         }
     }
 
@@ -119,8 +131,13 @@ public final class IconLoader {
         return response.body();
     }
 
-    // Lee un client.jar (o zip de prueba) en una pasada y devuelve `nombre_item` → matriz 16×16 en MapPalette.
     public static Map<String, byte[][]> extractFromClientJar(InputStream zipStream) throws IOException {
+        return extractAssetsFromClientJar(zipStream).mapIcons();
+    }
+
+    // Lee un client.jar (o zip de prueba) en una pasada y devuelve las matrices 16×16 del mapa más las referencias
+    // de textura `minecraft:item/*` o `minecraft:block/*` con su avance exacto para la fuente del HUD.
+    public static ExtractedAssets extractAssetsFromClientJar(InputStream zipStream) throws IOException {
         Map<String, String> itemDefs = new LinkedHashMap<>();
         Map<String, String> models = new HashMap<>();
         Map<String, byte[]> textures = new HashMap<>();
@@ -146,13 +163,24 @@ public final class IconLoader {
         }
 
         Map<String, byte[][]> convertedCache = new HashMap<>();
-        Map<String, byte[][]> result = new LinkedHashMap<>();
+        Map<String, ClientTextureRef> refCache = new HashMap<>();
+        Map<String, byte[][]> mapResult = new LinkedHashMap<>();
+        Map<String, ClientTextureRef> hudResult = new LinkedHashMap<>();
+
         for (Map.Entry<String, String> entry : itemDefs.entrySet()) {
             String item = entry.getKey();
-            byte[][] pixels = resolvePixels(item, entry.getValue(), models, textures, convertedCache);
-            if (pixels != null) result.put(item, pixels);
+            String directPath = resolveDirectTexturePath(item, entry.getValue(), models, textures);
+            if (directPath != null) {
+                byte[][] pixels = convertedCache.computeIfAbsent(directPath, key -> toMapPixels(textures.get(key)));
+                if (pixels != null) mapResult.put(item, pixels);
+                ClientTextureRef ref = refCache.computeIfAbsent(directPath, key -> toClientTextureRef(key, textures.get(key)));
+                if (ref != null) hudResult.put(item, ref);
+                continue;
+            }
+            byte[][] specialPixels = resolveSpecialEntityPixels(item, entry.getValue(), textures);
+            if (specialPixels != null) mapResult.put(item, specialPixels);
         }
-        return result;
+        return new ExtractedAssets(mapResult, hudResult);
     }
 
     private static boolean isRelevantEntityTexture(String rel) {
@@ -163,28 +191,13 @@ public final class IconLoader {
                 || rel.startsWith("entity/bed/") || rel.equals("entity/shield_base_nopattern");
     }
 
-    private static byte[][] resolvePixels(String item, String itemJson, Map<String, String> models,
-                                          Map<String, byte[]> textures, Map<String, byte[][]> converted) {
-        if (textures.containsKey("item/" + item)) {
-            return converted.computeIfAbsent("item/" + item, key -> toMapPixels(textures.get(key)));
-        }
-
-        Matcher head = HEAD_KIND.matcher(itemJson);
-        if (head.find() || item.equals("player_head")) {
-            String kind = item.equals("player_head") ? "player" : head.group(1);
-            return extractHead(kind, textures);
-        }
-        if (itemJson.contains("\"minecraft:shield\"")) {
-            return extractEntityCrop(textures.get("entity/shield_base_nopattern"), 2, 2, 10, 18);
-        }
-        if (itemJson.contains("\"minecraft:chest\"")) {
-            String tex = item.equals("ender_chest") ? "entity/chest/ender"
-                    : item.contains("copper") ? "entity/chest/copper" : "entity/chest/normal";
-            return extractChest(textures.get(tex));
-        }
-        Matcher bed = BED_COLOR.matcher(itemJson);
-        if (bed.find()) {
-            return extractEntityCrop(textures.get("entity/bed/" + bed.group(1)), 6, 6, 16, 16);
+    private static String resolveDirectTexturePath(String item, String itemJson, Map<String, String> models,
+                                                   Map<String, byte[]> textures) {
+        if (textures.containsKey("item/" + item)) return "item/" + item;
+        if (HEAD_KIND.matcher(itemJson).find() || item.equals("player_head")
+                || itemJson.contains("\"minecraft:shield\"") || itemJson.contains("\"minecraft:chest\"")
+                || BED_COLOR.matcher(itemJson).find()) {
+            return null;
         }
 
         String chosenModel = pickModel(itemJson);
@@ -198,29 +211,72 @@ public final class IconLoader {
 
             for (String preferred : TEXTURE_PRIORITY) {
                 String candidate = texMap.get(preferred);
-                if (candidate != null && textures.containsKey(candidate)) {
-                    return converted.computeIfAbsent(candidate, key -> toMapPixels(textures.get(key)));
-                }
+                if (candidate != null && textures.containsKey(candidate)) return candidate;
             }
             for (String candidate : texMap.values()) {
-                if (textures.containsKey(candidate)) {
-                    return converted.computeIfAbsent(candidate, key -> toMapPixels(textures.get(key)));
-                }
+                if (textures.containsKey(candidate)) return candidate;
             }
             Matcher parent = PARENT_REF.matcher(modelJson);
             chosenModel = parent.find() ? parent.group(1) : null;
         }
 
-        if (textures.containsKey("block/" + item)) {
-            return converted.computeIfAbsent("block/" + item, key -> toMapPixels(textures.get(key)));
-        }
+        if (textures.containsKey("block/" + item)) return "block/" + item;
         for (String suffix : List.of("_side", "_front", "_top", "_00", "_stage3")) {
             String key = "block/" + item + suffix;
-            if (textures.containsKey(key)) {
-                return converted.computeIfAbsent(key, k -> toMapPixels(textures.get(k)));
-            }
+            if (textures.containsKey(key)) return key;
         }
         return null;
+    }
+
+    private static byte[][] resolveSpecialEntityPixels(String item, String itemJson, Map<String, byte[]> textures) {
+        Matcher head = HEAD_KIND.matcher(itemJson);
+        if (head.find() || item.equals("player_head")) {
+            String kind = item.equals("player_head") ? "player" : head.group(1);
+            return extractHead(kind, textures);
+        }
+        if (itemJson.contains("\"minecraft:shield\"")) {
+            return extractEntityCrop(textures.get("entity/shield_base_nopattern"), 2, 2, 10, 18);
+        }
+        if (itemJson.contains("\"minecraft:chest\"")) {
+            String tex = item.equals("ender_chest") ? "entity/chest/ender"
+                    : item.contains("copper") ? "entity/chest/copper" : "entity/chest/normal";
+            return extractEntityCrop(textures.get(tex), 14, 14, 14, 14);
+        }
+        Matcher bed = BED_COLOR.matcher(itemJson);
+        if (bed.find()) {
+            return extractEntityCrop(textures.get("entity/bed/" + bed.group(1)), 6, 6, 16, 16);
+        }
+        return null;
+    }
+
+    // Misma cuenta que BitmapProvider del cliente 1.21.11: advance = (int)(0.5 + actualWidth * (height / frameH)) + 1.
+    public static ClientTextureRef toClientTextureRef(String relativePath, BufferedImage img) {
+        if (img == null || img.getWidth() <= 0 || img.getHeight() <= 0) return null;
+        int w = img.getWidth();
+        int frames = Math.max(1, img.getHeight() / w);
+        int frameH = img.getHeight() / frames;
+        int actualWidth = 1;
+        outer:
+        for (int x = w - 1; x >= 0; x--) {
+            for (int y = 0; y < frameH; y++) {
+                if (((img.getRGB(x, y) >>> 24) & 0xFF) != 0) {
+                    actualWidth = x + 1;
+                    break outer;
+                }
+            }
+        }
+        float scale = (float) HUD_ITEM_HEIGHT / (float) frameH;
+        int advance = (int) (0.5D + (double) ((float) actualWidth * scale)) + 1;
+        return new ClientTextureRef("minecraft:" + relativePath + ".png", frames, advance);
+    }
+
+    private static ClientTextureRef toClientTextureRef(String relativePath, byte[] png) {
+        if (png == null) return null;
+        try {
+            return toClientTextureRef(relativePath, ImageIO.read(new ByteArrayInputStream(png)));
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static String pickModel(String itemJson) {
@@ -291,10 +347,6 @@ public final class IconLoader {
         }
     }
 
-    private static byte[][] extractChest(byte[] png) {
-        return extractEntityCrop(png, 14, 14, 14, 14);
-    }
-
     private static byte[][] extractEntityCrop(byte[] png, int cx, int cy, int cw, int ch) {
         if (png == null) return null;
         try {
@@ -359,6 +411,35 @@ public final class IconLoader {
                 icons.put(key, pixels);
             }
             return icons;
+        }
+    }
+
+    public static void writeHudCache(Path target, Map<String, ClientTextureRef> refs) throws IOException {
+        Files.createDirectories(target.getParent());
+        Path temp = target.resolveSibling(target.getFileName() + ".tmp");
+        try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(temp)))) {
+            out.writeInt(HUD_CACHE_MAGIC);
+            out.writeInt(refs.size());
+            for (Map.Entry<String, ClientTextureRef> entry : refs.entrySet()) {
+                out.writeUTF(entry.getKey());
+                out.writeUTF(entry.getValue().clientFile());
+                out.writeInt(entry.getValue().frames());
+                out.writeInt(entry.getValue().advanceAt14());
+            }
+        }
+        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    public static Map<String, ClientTextureRef> readHudCache(Path source) throws IOException {
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(source)))) {
+            if (in.readInt() != HUD_CACHE_MAGIC) throw new IOException("Encabezado de caché HUD inválido");
+            int count = in.readInt();
+            if (count < 0 || count > 10_000) throw new IOException("Cantidad de referencias HUD fuera de rango: " + count);
+            Map<String, ClientTextureRef> refs = new LinkedHashMap<>(count);
+            for (int i = 0; i < count; i++) {
+                refs.put(in.readUTF(), new ClientTextureRef(in.readUTF(), in.readInt(), in.readInt()));
+            }
+            return refs;
         }
     }
 }

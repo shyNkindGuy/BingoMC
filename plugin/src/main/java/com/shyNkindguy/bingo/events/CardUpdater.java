@@ -10,23 +10,27 @@ import com.shyNkindguy.bingo.ui.BingoMapManager;
 import com.shyNkindguy.bingo.ui.BingoScoreBoard;
 import com.shyNkindguy.bingo.ui.TeamColors;
 import com.shyNkindguy.bingo.ui.Texts;
+import com.shyNkindguy.bingo.ui.hud.HudService;
 import org.bukkit.entity.Player;
 
 import java.util.List;
 
 // Aplica eventos a la cartilla del equipo de un jugador (con dónde está él ahora, para las condiciones) y,
-// si algo avanzó, avisa lo completado a todo el equipo, actualiza los scoreboards y los mapas del equipo y
+// si algo avanzó, avisa lo completado a todo el equipo, actualiza los scoreboards, el HUD o los mapas del equipo y
 // revisa si ganó. Lo usan los listeners y el sondeo de estadísticas.
 public class CardUpdater {
     private final BingoGame game;
     private final BingoScoreBoard scoreboard;
     private final BingoMapManager mapManager;
+    private final HudService hudService;
     private final PlayerContexts contexts;
 
-    public CardUpdater(BingoGame game, BingoScoreBoard scoreboard, BingoMapManager mapManager, PlayerContexts contexts) {
+    public CardUpdater(BingoGame game, BingoScoreBoard scoreboard, BingoMapManager mapManager, HudService hudService,
+                       PlayerContexts contexts) {
         this.game = game;
         this.scoreboard = scoreboard;
         this.mapManager = mapManager;
+        this.hudService = hudService;
         this.contexts = contexts;
     }
 
@@ -77,8 +81,10 @@ public class CardUpdater {
         scoreboard.updateAll();
         if (lockout) {
             mapManager.invalidateAll(); // las casillas bloqueadas cambian en las cartillas de todos
+            hudService.refreshAll();
         } else {
             team.forEach(mapManager::invalidate);
+            team.forEach(hudService::refresh);
         }
         if (game.checkWin(player)) {
             game.end(player);

@@ -13,6 +13,8 @@ import com.shyNkindguy.bingo.core.game.EndRules;
 import com.shyNkindguy.bingo.core.game.GameConfig;
 import com.shyNkindguy.bingo.core.game.GameSettings;
 import com.shyNkindguy.bingo.core.game.StartRules;
+import com.shyNkindguy.bingo.core.hud.HudMode;
+import com.shyNkindguy.bingo.core.hud.HudSettings;
 import com.shyNkindguy.bingo.core.status.PlayerStatus;
 import com.shyNkindguy.bingo.core.win.WinMode;
 import com.shyNkindguy.bingo.core.task.AdvancementTask;
@@ -76,7 +78,8 @@ public final class CatalogParser {
             "espera_final", "volver_al_terminar", "limpiar_al_terminar", "caos", "estados");
     private static final Set<String> SETTINGS_KEYS = Set.of("cartilla", "cuenta_regresiva", "duracion", "pvp",
             "semilla", "modo", "dispersion", "borde", "limpiar_inventario", "kit",
-            "espera_final", "volver_al_terminar", "limpiar_al_terminar", "caos", "estados", "perfiles");
+            "espera_final", "volver_al_terminar", "limpiar_al_terminar", "caos", "estados", "perfiles",
+            "hud", "hud_puerto", "hud_url");
     private static final Set<String> KIT_KEYS = Set.of("item", "cantidad");
 
     private CatalogParser() {
@@ -371,16 +374,17 @@ public final class CatalogParser {
         return new CardSpec(name, size, quotas);
     }
 
-    // config.yml: la configuración base y los perfiles opcionales (`perfiles:`), donde cada perfil parte de
-    // la base y cambia solo lo que pone. Un archivo vacío (o todo comentado) es GameConfig.DEFAULT.
+    // config.yml: la configuración base, los perfiles opcionales (`perfiles:`) y el ajuste del HUD superior.
+    // Un archivo vacío (o todo comentado) es GameConfig.DEFAULT.
     public static GameConfig parseConfig(String file, Object root, Catalog catalog) {
         if (root == null) return GameConfig.DEFAULT;
         Map<String, Object> map = map(root, file);
         checkKeys(map, SETTINGS_KEYS, file);
         GameSettings base = parseSettingsMap(file, map, catalog, GameSettings.DEFAULT);
+        HudSettings hud = hudSettings(file, map);
 
         Object rawProfiles = map.get("perfiles");
-        if (rawProfiles == null) return new GameConfig(base, Map.of());
+        if (rawProfiles == null) return new GameConfig(base, Map.of(), hud);
         Map<String, Object> profileEntries = map(rawProfiles, file + ": perfiles");
 
         Set<String> cardNamesLower = catalog.cards().keySet().stream()
@@ -404,7 +408,34 @@ public final class CatalogParser {
             checkKeys(profileMap, PROFILE_KEYS, where);
             profiles.put(name, parseSettingsMap(where, profileMap, catalog, base));
         }
-        return new GameConfig(base, profiles);
+        return new GameConfig(base, profiles, hud);
+    }
+
+    private static HudSettings hudSettings(String file, Map<String, Object> map) {
+        HudSettings defaults = HudSettings.DEFAULT;
+        HudMode mode = defaults.defaultMode();
+        if (map.containsKey("hud")) {
+            String rawMode = text(map.get("hud"), file + ": hud");
+            mode = HudMode.parse(rawMode).orElseThrow(() -> error(file + ": hud",
+                    "\"" + rawMode + "\" no es una vista de HUD (se puede usar: "
+                            + String.join(", ", HudMode.keys()) + ")"));
+        }
+        int port = map.containsKey("hud_puerto")
+                ? nonNegative(map.get("hud_puerto"), file + ": hud_puerto") : defaults.port();
+        if (port > HudSettings.MAX_PORT) {
+            throw error(file + ": hud_puerto", "como mucho " + HudSettings.MAX_PORT + " (vino " + port + ")");
+        }
+        String url = null;
+        if (map.containsKey("hud_url") && map.get("hud_url") != null) {
+            String rawUrl = map.get("hud_url").toString().trim();
+            if (!rawUrl.isEmpty()) {
+                if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
+                    throw error(file + ": hud_url", "tiene que empezar con http:// o https://");
+                }
+                url = rawUrl;
+            }
+        }
+        return new HudSettings(mode, port, url);
     }
 
     // config.yml: cómo se juega por defecto (la raíz, sin mirar los perfiles).

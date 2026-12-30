@@ -1,19 +1,26 @@
 package com.shyNkindguy.bingo.core.game;
 
+import com.shyNkindguy.bingo.core.hud.HudSettings;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-// Todo config.yml: la configuración base (para /bingo start sin perfil) y los perfiles opcionales
-// (`perfiles:` demo, clasico, lockout, caos…), donde cada uno parte de la base y cambia solo lo que declara.
-public record GameConfig(GameSettings base, Map<String, GameSettings> profiles) {
+// Todo config.yml: la configuración base (para /bingo start sin perfil), los perfiles opcionales (`perfiles:`
+// demo, clasico, lockout, caos…) y el ajuste del HUD superior híbrido (`hud`, `hud_puerto`, `hud_url`).
+public record GameConfig(GameSettings base, Map<String, GameSettings> profiles, HudSettings hud) {
 
-    public static final GameConfig DEFAULT = new GameConfig(GameSettings.DEFAULT, Map.of());
+    public static final GameConfig DEFAULT = new GameConfig(GameSettings.DEFAULT, Map.of(), HudSettings.DEFAULT);
+
+    public GameConfig(GameSettings base, Map<String, GameSettings> profiles) {
+        this(base, profiles, HudSettings.DEFAULT);
+    }
 
     public GameConfig {
         if (base == null) throw new IllegalArgumentException("Falta la configuración base");
+        if (hud == null) throw new IllegalArgumentException("Falta la configuración del HUD");
         Map<String, GameSettings> copy = new LinkedHashMap<>();
         for (Map.Entry<String, GameSettings> entry : profiles.entrySet()) {
             String name = entry.getKey().trim().toLowerCase(Locale.ROOT);

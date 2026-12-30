@@ -6,6 +6,7 @@ import com.shyNkindguy.bingo.core.catalog.CatalogException;
 import com.shyNkindguy.bingo.core.game.GameConfig;
 import com.shyNkindguy.bingo.core.game.GameSettings;
 import com.shyNkindguy.bingo.core.game.StartRequest;
+import com.shyNkindguy.bingo.core.hud.HudMode;
 import com.shyNkindguy.bingo.core.item.SpecialItem;
 import com.shyNkindguy.bingo.core.stats.PlayerStats;
 import com.shyNkindguy.bingo.core.stats.Ranking;
@@ -20,6 +21,7 @@ import com.shyNkindguy.bingo.ui.BingoScoreBoard;
 import com.shyNkindguy.bingo.ui.CardMenu;
 import com.shyNkindguy.bingo.ui.GameBossBar;
 import com.shyNkindguy.bingo.ui.Texts;
+import com.shyNkindguy.bingo.ui.hud.HudService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
@@ -33,23 +35,25 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class BingoCommand implements CommandExecutor, TabCompleter {
     private static final String ADMIN_PERMISSION = "bingo.admin";
-    private static final List<String> ADMIN_SUBCOMMANDS = List.of("start", "stop", "pause", "map", "card", "stats", "top", "logros", "item", "conjunto",
+    private static final List<String> ADMIN_SUBCOMMANDS = List.of("start", "stop", "pause", "hud", "map", "card", "stats", "top", "logros", "item", "conjunto",
             "reload", "team");
-    private static final List<String> PLAYER_SUBCOMMANDS = List.of("map", "card", "stats", "top", "logros", "team");
+    private static final List<String> PLAYER_SUBCOMMANDS = List.of("hud", "map", "card", "stats", "top", "logros", "team");
     private static final int TOP_SIZE = 10;
     private static final Locale SPANISH = Locale.forLanguageTag("es");
 
     private final BingoGame game;
     private final BingoScoreBoard scoreboard;
     private final BingoMapManager mapManager;
+    private final HudService hudService;
     private final CatalogService catalogs;
     private final StatsService stats;
     private final SpecialItems specialItems;
     private final TeamCommand teams;
 
-    public BingoCommand(BingoGame game, BingoScoreBoard scoreboard, BingoMapManager mapManager, CatalogService catalogs,
-                        StatsService stats, SpecialItems specialItems){
-        this.game = game; this.scoreboard = scoreboard; this.mapManager = mapManager; this.catalogs = catalogs;
+    public BingoCommand(BingoGame game, BingoScoreBoard scoreboard, BingoMapManager mapManager, HudService hudService,
+                        CatalogService catalogs, StatsService stats, SpecialItems specialItems){
+        this.game = game; this.scoreboard = scoreboard; this.mapManager = mapManager;
+        this.hudService = hudService; this.catalogs = catalogs;
         this.stats = stats; this.specialItems = specialItems;
         this.teams = new TeamCommand(game, ADMIN_PERMISSION);
     }
@@ -66,6 +70,10 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         String subcommand = args[0].toLowerCase(Locale.ROOT);
         if (subcommand.equals("team")) {
             teams.run(sender, args);
+            return true;
+        }
+        if (subcommand.equals("hud")) {
+            changeHud(sender, args);
             return true;
         }
         if (subcommand.equals("item")) {
@@ -109,6 +117,9 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         }
         if (args[0].equalsIgnoreCase("team")) {
             return teams.complete(args);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("hud")) {
+            return matching(HudMode.keys(), args[1]);
         }
         if ((args[0].equalsIgnoreCase("item") || args[0].equalsIgnoreCase("conjunto")) && admin) {
             if (args.length == 2) {
@@ -205,7 +216,7 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
             return;
         }
         for (Player p : Bukkit.getOnlinePlayers()){
-            mapManager.giveMap(p);
+            hudService.deliverCard(p);
             scoreboard.show(p);
         }
     }
@@ -240,6 +251,7 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         }
         try {
             List<String> summary = catalogs.reload();
+            hudService.reloadAndStart();
             sender.sendMessage(Texts.get("recarga.ok"));
             summary.forEach(line -> sender.sendMessage(Texts.get("recarga.linea", "linea", line)));
             if (game.inGame()) {
@@ -397,4 +409,26 @@ public class BingoCommand implements CommandExecutor, TabCompleter {
         player.sendMessage(Texts.get("mapa.dado"));
     }
 
+    // /bingo hud [izquierda|derecha|mapa|ocultar]: consulta o cambia dónde ve el jugador su cartilla.
+    private void changeHud(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Texts.get("comando.solo_jugador"));
+            return;
+        }
+        if (args.length == 1) {
+            player.sendMessage(Texts.get("hud.actual", "modo", hudService.preferenceOf(player).description()));
+            return;
+        }
+        if (args.length != 2) {
+            player.sendMessage(Texts.get("hud.uso"));
+            return;
+        }
+        Optional<HudMode> mode = HudMode.parse(args[1]);
+        if (mode.isEmpty()) {
+            player.sendMessage(Texts.get("hud.uso"));
+            return;
+        }
+        hudService.setMode(player, mode.get());
     }
+
+}

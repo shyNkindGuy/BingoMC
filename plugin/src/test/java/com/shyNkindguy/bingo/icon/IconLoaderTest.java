@@ -59,13 +59,26 @@ class IconLoaderTest {
             putText(zip, "assets/minecraft/items/zombie_head.json",
                     "{\"model\":{\"type\":\"minecraft:special\",\"model\":{\"type\":\"minecraft:head\",\"kind\":\"zombie\"}}}");
             putPng(zip, "assets/minecraft/textures/entity/zombie/zombie.png", 64, 64, new Color(80, 150, 70));
+
+            putText(zip, "assets/minecraft/items/prismarine_shard.json",
+                    "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"minecraft:item/prismarine_shard\"}}");
+            putPng(zip, "assets/minecraft/textures/item/prismarine_shard.png", 16, 64, new Color(60, 180, 170));
         }
 
-        Map<String, byte[][]> extracted = IconLoader.extractFromClientJar(new ByteArrayInputStream(zipBytes.toByteArray()));
+        IconLoader.ExtractedAssets assets = IconLoader.extractAssetsFromClientJar(new ByteArrayInputStream(zipBytes.toByteArray()));
+        Map<String, byte[][]> extracted = assets.mapIcons();
         assertTrue(extracted.containsKey("emerald"));
         assertTrue(extracted.containsKey("barrel"));
         assertTrue(extracted.containsKey("zombie_head"));
+        assertTrue(extracted.containsKey("prismarine_shard"));
         assertNotEquals(extracted.get("emerald")[5][5], extracted.get("barrel")[5][5]);
+
+        Map<String, ClientTextureRef> hudRefs = assets.hudTextures();
+        assertEquals(new ClientTextureRef("minecraft:item/emerald.png", 1, 15), hudRefs.get("emerald"));
+        assertEquals(new ClientTextureRef("minecraft:block/barrel_side.png", 1, 15), hudRefs.get("barrel"));
+        assertEquals(new ClientTextureRef("minecraft:item/prismarine_shard.png", 4, 15), hudRefs.get("prismarine_shard"));
+        // Las cabezas 3D de entidad no son texturas item/* ni block/*: el HUD les genera su sprite dedicado.
+        assertTrue(!hudRefs.containsKey("zombie_head"));
 
         Path cache = tempDir.resolve("cache/icons-test.bin");
         IconLoader.writeCache(cache, extracted);
@@ -76,6 +89,10 @@ class IconLoaderTest {
                 assertArrayEquals(extracted.get(key)[y], reloaded.get(key)[y]);
             }
         }
+
+        Path hudCache = tempDir.resolve("cache/hud-textures-test.bin");
+        IconLoader.writeHudCache(hudCache, hudRefs);
+        assertEquals(hudRefs, IconLoader.readHudCache(hudCache));
     }
 
     private static void putText(ZipOutputStream zip, String path, String content) throws IOException {
