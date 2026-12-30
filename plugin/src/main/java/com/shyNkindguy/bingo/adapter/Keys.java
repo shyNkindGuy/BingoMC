@@ -60,6 +60,7 @@ public final class Keys {
 
     // Los logros los arma el servidor (y los datapacks): solo se pueden buscar con el servidor andando.
     public static Advancement toAdvancement(String key) {
+        if (Bukkit.getServer() == null) return null;
         NamespacedKey namespaced = NamespacedKey.fromString(key);
         return namespaced == null ? null : Bukkit.getAdvancement(namespaced);
     }

@@ -13,6 +13,7 @@ import com.shyNkindguy.bingo.items.SpecialItems;
 import com.shyNkindguy.bingo.ui.BingoMapManager;
 import com.shyNkindguy.bingo.ui.BingoScoreBoard;
 import com.shyNkindguy.bingo.ui.Texts;
+import com.shyNkindguy.bingo.ui.hud.HudService;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -47,16 +48,18 @@ public class SpecialItemListener implements Listener {
     private final SpecialItems items;
     private final CatalogService catalogs;
     private final BingoMapManager mapManager;
+    private final HudService hudService;
     private final BingoScoreBoard scoreboard;
     private final Timers<UUID> shields = new Timers<>();
     private final Timers<UUID> compassWait = new Timers<>();
 
     public SpecialItemListener(BingoGame game, SpecialItems items, CatalogService catalogs, BingoMapManager mapManager,
-                               BingoScoreBoard scoreboard) {
+                               HudService hudService, BingoScoreBoard scoreboard) {
         this.game = game;
         this.items = items;
         this.catalogs = catalogs;
         this.mapManager = mapManager;
+        this.hudService = hudService;
         this.scoreboard = scoreboard;
     }
 
@@ -114,10 +117,12 @@ public class SpecialItemListener implements Listener {
         if (game.getSettings().mode().lockout()) {
             Bukkit.broadcastMessage(message);
             mapManager.invalidateAll();
+            hudService.refreshAll();
         } else {
             for (Player mate : game.teammates(player)) {
                 mate.sendMessage(message);
                 mapManager.invalidate(mate);
+                hudService.refresh(mate);
             }
         }
         scoreboard.updateAll();

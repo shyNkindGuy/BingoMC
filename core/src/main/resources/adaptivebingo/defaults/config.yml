@@ -59,6 +59,17 @@ estados: []
 # (se anuncia al empezar). /bingo start [perfil] [cartilla] [semilla] la cambia para una partida.
 # semilla: 12345
 
+# Cartilla visual híbrida (HUD en esquina superior con Resource Pack automático + fallback a mapa 16×16):
+#   hud: izquierda (por defecto), derecha, mapa u ocultar. Cada jugador puede cambiar la suya con /bingo hud.
+#        Con izquierda o derecha, quien acepta el Resource Pack ve la cartilla en pantalla y tiene la mano
+#        izquierda libre; quien no lo carga recibe automáticamente el mapa 16×16 en la mano izquierda.
+#   hud_puerto: puerto del mini servidor HTTP que entrega el Resource Pack (8765 por defecto; 0 = apagado,
+#               todos juegan con el mapa en mano).
+#   hud_url: opcional, si prefieres alojar adaptivebingo-hud.zip en una URL externa (https://...).
+hud: izquierda
+hud_puerto: 8765
+# hud_url: ""
+
 # Perfiles para /bingo start <perfil> [cartilla] [semilla]: cada uno toma lo de arriba y cambia solo lo que
 # ponga acá (la base queda conservadora para no borrar inventarios por accidente en un servidor survival).
 # Puedes editarlos o agregar los tuyos; ningún perfil puede llamarse igual que una cartilla de cards.yml.

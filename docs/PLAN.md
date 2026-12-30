@@ -91,12 +91,13 @@ Leyenda: `[ ]` pendiente · `[x]` hecha (se marca dentro del PR que la resuelve)
   redistribuir PNGs en el repo) + `ColoredIcons` integrado sin `RegistryAccess` para funcionar offline sin
   cuadrados grises, `tintCompleted` real, tilde pixel-art y carrusel animado cada 1,5 s entre los ítems
   pendientes de cada conjunto con contador `1/3`.
-- [ ] **5.3 Cartilla HUD en esquina superior (Resource Pack + híbrido).** Generador/servidor automático de
-  mini Resource Pack (~250 KB, fuente bitmap RGB + *negative space* en BossBar) con la cartilla fija arriba
-  a la izquierda o derecha y **mano izquierda libre**, marcos oficiales de logro, micro-emblemas por
-  condición (`Nether`, `Noche`, `Y<0`, `Sin morir`), **carrusel animado cada ~1,5 s** en conjuntos mostrando
-  los objetos/logros que aún faltan junto al contador `1/3`, `/bingo hud <izquierda|derecha|mapa|ocultar>`
-  y fallback automático al mapa `16×16` según `PlayerResourcePackStatusEvent`.
+- [x] **5.3 Cartilla HUD en esquina superior (Resource Pack + híbrido).** Generador/servidor HTTP automático de
+  mini Resource Pack (`adaptivebingo-hud.zip`, ~20 KB sin redistribuir PNGs de Mojang; fuente bitmap RGB +
+  *negative space* en BossBar sin sombra) con la cartilla fija arriba a la izquierda o derecha y **mano
+  izquierda libre**, marcos dentados de logro, micro-emblemas por condición (`Nether`, `End`, `Noche`, `Día`,
+  `Y<0`, `Sin morir`, `Bioma`), **carrusel animado cada ~1,5 s** en conjuntos mostrando los objetos que aún
+  faltan junto al contador `1/3`, `/bingo hud <izquierda|derecha|mapa|ocultar>` y fallback automático al mapa
+  `16×16` según `PlayerResourcePackStatusEvent`.
 
 ## Fase 6 — Lobby, Sinergia de Equipo y Bingo Roguelike (Backlog acordado)
 - [ ] **6.1 Lobby y modos al vuelo.** Elegir modo de victoria directo en `/bingo start` y menú GUI de

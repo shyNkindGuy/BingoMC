@@ -3,7 +3,7 @@
 # la de por defecto. Después de editar, /bingo reload.
 
 comando:
-  uso: "&eUso: /bingo <start [perfil] [cartilla] [semilla]|stop|pause|map|card|stats [jugador]|top [métrica]|logros|item <id> [jugador]|conjunto <id> [jugador]|reload|team>"
+  uso: "&eUso: /bingo <start [perfil] [cartilla] [semilla]|stop|pause|hud [izquierda|derecha|mapa|ocultar]|map|card|stats [jugador]|top [métrica]|logros|item <id> [jugador]|conjunto <id> [jugador]|reload|team>"
   sin_permiso_iniciar: "&cNo tienes permiso para iniciar el Bingo."
   sin_permiso_detener: "&cNo tienes permiso para detener el Bingo."
   sin_permiso_recargar: "&cNo tienes permiso para recargar el Bingo."
@@ -156,6 +156,14 @@ mapa:
   nombre: "&aBINGO HUMILDE"
   lore: "&7Clic derecho en mano para ver detalle (/bingo card)"
   dado: "&aCartilla de Bingo invocada"
+
+hud:
+  prompt: "Cartilla HUD de AdaptiveBingo (mano izquierda libre)"
+  uso: "&eUso: /bingo hud <izquierda|derecha|mapa|ocultar>"
+  actual: "&7Vista actual de tu cartilla: &f{modo}&7. Cambiar: &f/bingo hud <izquierda|derecha|mapa|ocultar>"
+  cambiado: "&aAhora ves tu cartilla &f{modo}&a."
+  sin_pack: "&eTu cliente no cargó el Resource Pack del HUD: mientras tanto ves el mapa en la mano izquierda."
+  activo: "&aCartilla HUD activa ({modo}, mano izquierda libre). Usa &f/bingo hud &apara moverla o pasar a mapa."
 
 chat:
   sin_equipo: "&7No tienes equipo: el mensaje va a todos."

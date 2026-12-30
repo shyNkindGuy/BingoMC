@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class IconRegistry {
     private static final Map<Material, IconDefinition> ICONS = new ConcurrentHashMap<>();
     private static final Map<Material, IconDefinition> FALLBACKS = new ConcurrentHashMap<>();
+    private static final Map<Material, ClientTextureRef> CLIENT_TEXTURES = new ConcurrentHashMap<>();
 
     static {
         registerBuiltIns();
@@ -38,8 +39,7 @@ public class IconRegistry {
     public static int registerLoaded(Map<String, byte[][]> loaded) {
         int count = 0;
         for (Map.Entry<String, byte[][]> entry : loaded.entrySet()) {
-            Material material = Material.matchMaterial("minecraft:" + entry.getKey());
-            if (material == null) material = Material.matchMaterial(entry.getKey());
+            Material material = matchItemKey(entry.getKey());
             if (material != null && entry.getValue() != null) {
                 ICONS.put(material, new IconDefinition(entry.getKey(), entry.getValue(), categorizeName(material.name())));
                 count++;
@@ -48,8 +48,35 @@ public class IconRegistry {
         return count;
     }
 
+    // Registra las rutas de textura del cliente ("minecraft:item/diamond.png" + avance) para la fuente del HUD.
+    public static int registerClientTextures(Map<String, ClientTextureRef> refs) {
+        int count = 0;
+        for (Map.Entry<String, ClientTextureRef> entry : refs.entrySet()) {
+            Material material = matchItemKey(entry.getKey());
+            if (material != null && entry.getValue() != null) {
+                CLIENT_TEXTURES.put(material, entry.getValue());
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static Material matchItemKey(String key) {
+        Material material = Material.matchMaterial("minecraft:" + key);
+        return material != null ? material : Material.matchMaterial(key);
+    }
+
     public static IconDefinition get(Material material) {
         return material == null ? null : ICONS.get(material);
+    }
+
+    public static IconDefinition iconOrFallback(Material material) {
+        IconDefinition icon = get(material);
+        return icon != null ? icon : getFallback(material);
+    }
+
+    public static ClientTextureRef clientTexture(Material material) {
+        return material == null ? null : CLIENT_TEXTURES.get(material);
     }
 
     public static IconDefinition getFallback(Material material) {

@@ -9,15 +9,17 @@ Repo `shyNkindGuy/BingoMC`, plugin `AdaptiveBingo` (`com.shyNkindguy.bingo.Adapt
 personal, con idea de llegar a servidor. Todo en español (commits, mensajes, docs).
 
 ## Qué está hecho
-- `/bingo start [cartilla] [semilla]`: cartilla por jugador (`normal` 5×5 o `rapida` 3×3 de
-  `cards.yml`) con tareas sorteadas por partida de `tasks/*.yml` (67 por defecto: ítems, mobs, logros,
-  estadísticas y conjuntos, algunas con condiciones; las mismas para todos, en distinto orden), `/bingo reload` para releer los YAML, mapa en la mano izquierda
-  (`BingoMapManager` + `BingoMapRenderer` contextual, íconos 8×8 de `icon/IconRegistry` al doble), scoreboard
-  lateral (`BingoScoreBoard`). `/bingo map` vuelve a dar el mapa; `/bingo stop` la detiene (start/stop
-  piden `bingo.admin`).
+- `/bingo start [perfil] [cartilla] [semilla]`: cartilla por equipo o jugador (`normal` 5×5 o `rapida` 3×3
+  de `cards.yml`, con perfiles `demo`, `clasico`, `lockout`, `caos` en `config.yml`) y tareas sorteadas por
+  partida de `tasks/*.yml` (67 por defecto: ítems, mobs, logros, estadísticas y conjuntos con carrusel cada
+  1,5 s, algunas con condiciones), `/bingo reload` para releer los YAML, **cartilla visual híbrida** (`HudService`:
+  HUD RGB arriba a la izquierda/derecha con mano izquierda libre vía Resource Pack ligero automático, o respaldo a
+  mapa `16×16` real en `BingoMapRenderer`; `/bingo hud [izquierda|derecha|mapa|ocultar]`) y scoreboard lateral
+  (`BingoScoreBoard`). `/bingo map` vuelve a dar el mapa físico; `/bingo stop` detiene la partida (`bingo.admin`).
 - Casilla completa cuando el `Material` está en el inventario real (escaneo un tick después de
-  recoger/clic/arrastrar/cerrar/craftear/horno/balde). Gana la primera línea
-  (`WinConditionChecker`); a los 20 min, el que tenga más casillas o empate (`TimeLimitWinners`).
+  recoger/clic/arrastrar/cerrar/craftear/horno/balde). Modos de victoria completos (`WinMode`: líneas, carta llena,
+  N casillas, lockout, tiempo), estadísticas, logros propios, ítems especiales de caos, conjuntos con estados,
+  ranking `/bingo top`, PlaceholderAPI y `AdaptiveBingoApi`.
 - Historia: estructura base → comando → cartilla + tablero → 5×5 con mapa y timer → fix de baldes →
   íconos en el mapa → refactor de íconos a medias (`icon/`). Todas las ramas viejas están fusionadas.
 
@@ -123,7 +125,15 @@ personal, con idea de llegar a servidor. Todo en español (commits, mensajes, do
   y las cachea como bytes de `MapPalette` en `cache/icons-1.21.11.bin` (sin PNGs de Mojang en git); `ColoredIcons`
   da respaldo offline con color/forma por material sin `RegistryAccess`; `IconRenderer.tintCompleted` atenúa en
   verde y `BingoMapRenderer` dibuja tilde pixel-art, contador `1/3` y rota cada 1,5 s los ítems pendientes de cada
-  `SetTask` (`BingoCell.pendingSetItems`, `TaskIcons.carouselMaterial`).
+  `SetTask` (`BingoCell.pendingSetItems`, `TaskIcons.carouselMaterial`) (PR #32).
+- 2026-12-30 · tarea **5.3**: cartilla HUD en esquina superior + modo híbrido. `core/hud` (`HudMode`, `HudSettings`
+  con `hud`, `hud_puerto: 8765`, `hud_url` en `config.yml`), `IconLoader` guarda también `cache/hud-textures-1.21.11.bin`
+  (`ClientTextureRef`), y `plugin/ui/hud` (`HudPackBuilder` genera en memoria `adaptivebingo-hud.zip` ~20 KB con
+  `min_format: 65` sin PNGs de Mojang, `HudPackServer` lo sirve por HTTP, `HudSprites` + `HudGlyphTable` +
+  `HudComposer` componen la grilla N×N en `BossBar.Color.PURPLE` invisible con `ShadowColor.none()` y avance neto
+  `0 px`, marcos dentados de logro, 7 emblemas de condición y carrusel de conjuntos cada 1,5 s). `HudService` ofrece
+  el pack al entrar, deja la mano izquierda libre si carga o entrega el mapa `16×16` de respaldo según
+  `PlayerResourcePackStatusEvent`, y suma `/bingo hud [izquierda|derecha|mapa|ocultar]`. **Fase 5 completa.** (PR #33).
 
 ## Decisiones (no volver a preguntar)
 | Tema | Decisión |

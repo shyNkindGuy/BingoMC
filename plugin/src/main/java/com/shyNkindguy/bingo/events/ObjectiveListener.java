@@ -9,6 +9,7 @@ import com.shyNkindguy.bingo.core.event.TaskEvent;
 import com.shyNkindguy.bingo.items.SpecialItems;
 import com.shyNkindguy.bingo.game.BingoGame;
 import com.shyNkindguy.bingo.ui.BingoMapManager;
+import com.shyNkindguy.bingo.ui.hud.HudService;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -44,16 +45,18 @@ public class ObjectiveListener implements Listener {
     private final Plugin plugin;
     private final BingoGame game;
     private final BingoMapManager mapManager;
+    private final HudService hudService;
     private final CardUpdater updater;
     private final SpecialItems specialItems;
     private final ScanQueue<UUID> scanQueue = new ScanQueue<>();
 
 
-    public ObjectiveListener(Plugin plugin, BingoGame game, BingoMapManager mapManager, CardUpdater updater,
-                             SpecialItems specialItems) {
+    public ObjectiveListener(Plugin plugin, BingoGame game, BingoMapManager mapManager, HudService hudService,
+                             CardUpdater updater, SpecialItems specialItems) {
         this.plugin = plugin;
         this.game = game;
         this.mapManager = mapManager;
+        this.hudService = hudService;
         this.updater = updater;
         this.specialItems = specialItems;
     }
@@ -158,7 +161,7 @@ public class ObjectiveListener implements Listener {
 
         if (game.inGame()) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                mapManager.giveMap(player);
+                if (player.isOnline()) hudService.deliverCard(player);
             }, 1L);
         }
     }

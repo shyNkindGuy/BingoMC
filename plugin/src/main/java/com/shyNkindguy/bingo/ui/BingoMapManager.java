@@ -80,6 +80,11 @@ public class BingoMapManager {
         return item.getItemMeta().getPersistentDataContainer().has(cardKey, PersistentDataType.BYTE);
     }
 
+    // Quita la cartilla del inventario de un jugador (p. ej. al pasar a la vista HUD con mano izquierda libre).
+    public void removeMap(Player player) {
+        removeMapsFrom(player.getInventory());
+    }
+
     // Al terminar la partida: quita la cartilla del inventario de cada jugador conectado.
     public void removeMaps() {
         for (Player player : Bukkit.getOnlinePlayers()) {

@@ -129,4 +129,30 @@ class SettingsParserTest {
         assertTrue(error("estados: [volar]").startsWith("config.yml: estados 1: \"volar\" no es un estado"));
         assertEquals("config.yml: estados: tiene que ser una lista ([velocidad, vision_nocturna])", error("estados: velocidad"));
     }
+
+    @Test
+    void configuracionDelHudYValidaciones() {
+        var porDefecto = CatalogLoader.defaultConfig(CATALOGO).hud();
+        assertEquals(com.shyNkindguy.bingo.core.hud.HudMode.LEFT, porDefecto.defaultMode());
+        assertEquals(8765, porDefecto.port());
+        assertEquals(null, porDefecto.publicUrl());
+
+        var personalizado = CatalogParser.parseConfig("config.yml",
+                new Yaml(new SafeConstructor(new LoaderOptions())).load(
+                        "hud: derecha\nhud_puerto: 9123\nhud_url: https://cdn.ejemplo.com/adaptivebingo-hud.zip"),
+                CATALOGO).hud();
+        assertEquals(com.shyNkindguy.bingo.core.hud.HudMode.RIGHT, personalizado.defaultMode());
+        assertEquals(9123, personalizado.port());
+        assertEquals("https://cdn.ejemplo.com/adaptivebingo-hud.zip", personalizado.publicUrl());
+
+        assertEquals(com.shyNkindguy.bingo.core.hud.HudMode.MAP,
+                com.shyNkindguy.bingo.core.hud.HudMode.parse("mapa").orElseThrow());
+        assertEquals(com.shyNkindguy.bingo.core.hud.HudMode.OFF,
+                com.shyNkindguy.bingo.core.hud.HudMode.parse("ocultar").orElseThrow());
+
+        assertTrue(error("hud: centro").contains("no es una vista de HUD"));
+        assertTrue(error("hud_puerto: 70000").contains("como mucho 65535"));
+        assertTrue(error("hud_puerto: -1").contains("no puede ser negativo"));
+        assertTrue(error("hud_url: ftp://ejemplo.com/pack.zip").contains("http:// o https://"));
+    }
 }

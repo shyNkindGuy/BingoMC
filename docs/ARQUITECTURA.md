@@ -72,17 +72,19 @@ BingoMC/
 │       ├── stats/               PlayerStats, StatsBook, StatsRepository (3.1 ✔)
 │       ├── achievement/         Achievement, GameRule/CellRule, AchievementTracker (3.2 ✔)
 │       ├── item/                SpecialItem, ItemEffect, Reroll, BiomeTargets (3.3 ✔)
-│       └── status/              PlayerStatus, ItemSet, StatusResolver (3.4 ✔)
+│       ├── status/              PlayerStatus, ItemSet, StatusResolver (3.4 ✔)
+│       └── hud/                 HudMode (izquierda/derecha/mapa/ocultar), HudSettings (5.3 ✔)
 └── plugin/                      Paper 1.21.11 · depende de core
     └── com.shyNkindguy.bingo
         ├── AdaptiveBingo        arranque: carga config, crea servicios, registra listeners/comandos
-        ├── command/             /bingo start|stop|card|team|settings|reload|stats|top
+        ├── commands/            /bingo start|stop|pause|hud|map|card|team|reload|stats|top|logros|item|conjunto
         ├── api/ + hooks/        AdaptiveBingoApi (ServicesManager) y PlaceholderAPI (3.5 ✔, docs/API.md)
-        ├── config/              CatalogService (tasks/ + cards.yml), SettingsLoader, Messages (messages.yml)
-        ├── listener/            traducen eventos de Paper → TaskEvent (+ EventContext)
-        ├── adapter/             Keys (Material ↔ "minecraft:..."), Teleport, WorldBorder
-        ├── ui/map/              BingoMapRenderer (contextual), MapManager, icon/
-        ├── ui/                  CardMenu (GUI), ScoreboardView, BossBarView, Feedback (títulos/sonidos)
+        ├── config/              CatalogService (tasks/ + cards.yml + config.yml), TaskAvailability
+        ├── events/              traducen eventos de Paper → TaskEvent (+ EventContext) y sesión/pack
+        ├── adapter/             Keys (Material/EntityType/Statistic/Advancement ↔ "minecraft:...")
+        ├── icon/                IconLoader (sprites 16×16 + refs HUD), IconRegistry, ColoredIcons, TaskIcons (5.2 ✔)
+        ├── ui/hud/              HudPackBuilder, HudPackServer, HudComposer, HudSprites, HudService (5.3 ✔)
+        ├── ui/                  BingoMapRenderer, CardMenu (GUI), BingoScoreBoard, GameBossBar, Texts
         └── storage/             StatsService (3.1 ✔; StatsRepository YAML en core/stats, SQLite después)
 ```
 
@@ -251,10 +253,18 @@ Todo se cuelga de `DomainEvents`; el bingo no sabe que existe.
 
 ## 8. UI/UX
 
-- **Mapa en la mano izquierda** (lo propio de este plugin, sin resource pack): renderer contextual por
-  jugador que solo redibuja cuando su cartilla cambia; íconos 8×8 desde un solo `IconRegistry`;
-  casilla con progreso ("3x"), bloqueada en gris (lockout), color del equipo que la tomó.
-- **GUI de la cartilla** (`/bingo card`): inventario 6×9 con el ítem de cada casilla y lore de progreso.
+- **Cartilla visual híbrida (HUD superior + Mapa `16×16`, tareas 5.2 y 5.3):**
+  - **HUD en esquina superior izquierda o derecha** (`ui/hud/`): `HudPackBuilder` genera en memoria un mini
+    Resource Pack determinista (~20 KB, sin redistribuir PNGs de Mojang) y `HudPackServer` lo sirve por HTTP al
+    entrar; `HudComposer` compone las `N×N` casillas en una `BossBar` morada invisible (`ShadowColor.none()`,
+    avance neto `0 px`) con marcos dentados de logro, emblemas temáticos por condición y **mano izquierda libre**.
+  - **Fallback automático a mapa `16×16`** (`PlayerResourcePackStatusEvent` o `/bingo hud mapa`): renderer
+    contextual por jugador con sprites `16×16` reales cacheados desde Mojang (`cache/icons-1.21.11.bin`, o
+    `ColoredIcons` offline), `tintCompleted`, tilde pixel-art, bloqueo en lockout y clic derecho para abrir
+    `/bingo card`.
+  - **Carrusel de conjuntos:** cada 1,5 s rota entre los objetos que aún faltan por conseguir junto al contador
+    `1/3`, tanto en el HUD como en el mapa.
+- **GUI de la cartilla** (`/bingo card` o clic derecho con el mapa): inventario 6×9 con el ítem de cada casilla y lore de progreso.
 - **Scoreboard** sin parpadeo (líneas con `Team` en vez de reiniciar puntajes), **bossbar** con el tiempo,
   **título + sonido** al completar, anuncio global con el color del equipo.
 - **Textos en `messages.yml`** (español por defecto), nunca en el código.

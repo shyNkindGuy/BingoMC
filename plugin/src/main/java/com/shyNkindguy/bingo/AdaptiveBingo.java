@@ -29,6 +29,7 @@ import com.shyNkindguy.bingo.ui.AchievementAnnouncer;
 import com.shyNkindguy.bingo.ui.BingoMapManager;
 import com.shyNkindguy.bingo.ui.GameBossBar;
 import com.shyNkindguy.bingo.ui.BingoScoreBoard;
+import com.shyNkindguy.bingo.ui.hud.HudService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
@@ -44,6 +45,7 @@ public final class AdaptiveBingo extends JavaPlugin {
     private BingoGame game;
     private BingoScoreBoard scoreboard;
     private BingoMapManager mapManager;
+    private HudService hudService;
     @Override
 
     public void onEnable(){
@@ -62,20 +64,25 @@ public final class AdaptiveBingo extends JavaPlugin {
         }
         scoreboard = new BingoScoreBoard(game);
         mapManager = new BingoMapManager(this, game);
-        IconLoader.loadAsync(this, mapManager::invalidateAll);
+        hudService = new HudService(this, game, catalogs, mapManager);
+        hudService.reloadAndStart();
+        IconLoader.loadAsync(this, () -> {
+            mapManager.invalidateAll();
+            hudService.reloadAndStart();
+        });
         PlayerContexts contexts = new PlayerContexts();
         game.countDeathsWith(id -> {
             Player player = Bukkit.getPlayer(id);
             return player == null ? -1 : contexts.of(player).deaths();
         });
-        CardUpdater updater = new CardUpdater(game, scoreboard, mapManager, contexts);
+        CardUpdater updater = new CardUpdater(game, scoreboard, mapManager, hudService, contexts);
         StatisticPoller statistics = new StatisticPoller(this, game, updater);
         StartActions startActions = new StartActions(game);
         EndActions endActions = new EndActions(this, game, startActions);
         SpecialItems specialItems = new SpecialItems(this, catalogs::items, catalogs::sets);
         StatusApplier statuses = new StatusApplier(game, specialItems);
         ChaosDealer chaos = new ChaosDealer(game, specialItems);
-        SpecialItemListener itemListener = new SpecialItemListener(game, specialItems, catalogs, mapManager, scoreboard);
+        SpecialItemListener itemListener = new SpecialItemListener(game, specialItems, catalogs, mapManager, hudService, scoreboard);
         game.onDeal(chaos::reset);
         game.onDeal(itemListener::reset);
         game.onDeal(statuses::clear);
@@ -96,6 +103,7 @@ public final class AdaptiveBingo extends JavaPlugin {
             endActions.finish();
             startActions.restore();
             bossBar.hide();
+            hudService.hideAll();
             statistics.stop();
             scoreboard.hideAll();
             mapManager.removeMaps();
@@ -105,15 +113,22 @@ public final class AdaptiveBingo extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, this::tickCarousel, CAROUSEL_PERIOD_TICKS, CAROUSEL_PERIOD_TICKS);
 
         Bukkit.getPluginManager().registerEvents(
-                new ObjectiveListener(this, game, mapManager, updater, specialItems),
+                new ObjectiveListener(this, game, mapManager, hudService, updater, specialItems),
                 this
         );
         Bukkit.getPluginManager().registerEvents(itemListener, this);
-        Bukkit.getPluginManager().registerEvents(new SessionListener(this, game, mapManager, scoreboard, startActions), this);
-        BingoCommand command = new BingoCommand(game, scoreboard, mapManager, catalogs, stats, specialItems);
+        Bukkit.getPluginManager().registerEvents(new SessionListener(this, game, mapManager, hudService, scoreboard, startActions), this);
+        BingoCommand command = new BingoCommand(game, scoreboard, mapManager, hudService, catalogs, stats, specialItems);
         PluginCommand bingo = getCommand("bingo");
         bingo.setExecutor(command);
         bingo.setTabCompleter(command);
+    }
+
+    @Override
+    public void onDisable() {
+        if (hudService != null) {
+            hudService.shutdown();
+        }
     }
 
     private void tickCarousel() {
@@ -123,7 +138,12 @@ public final class AdaptiveBingo extends JavaPlugin {
             if (!TaskIcons.rotatesInCarousel(entry.getValue())) continue;
             for (UUID id : game.getTeams().members(entry.getKey())) {
                 Player player = Bukkit.getPlayer(id);
-                if (player != null) mapManager.invalidate(player);
+                if (player == null) continue;
+                if (hudService.usesHud(player)) {
+                    hudService.refresh(player);
+                } else {
+                    mapManager.invalidate(player);
+                }
             }
         }
     }

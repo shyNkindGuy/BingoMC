@@ -77,30 +77,38 @@ viabilidad en `docs/ANALISIS.md`, orden de trabajo en `docs/PLAN.md`.
   - `status/` (desde la 3.4): `PlayerStatus` (nombre del YAML → efecto de Minecraft + nivel; `parse("prisa 2")`,
     `description()`), `ItemSet` (piezas, cuántas hacen falta, estados) y `StatusResolver` (estados de la partida
     + los de los conjuntos con piezas suficientes; si se repite un efecto, el nivel más alto).
+  - `hud/` (desde la 5.3): `HudMode` (`LEFT`/`izquierda`, `RIGHT`/`derecha`, `MAP`/`mapa`, `OFF`/`ocultar`) y
+    `HudSettings` (`hud`, `hud_puerto` por defecto `8765` y `hud_url` opcional en `config.yml`, dentro de `GameConfig`).
 - `plugin`: `adapter/Keys` traduce `Material`/`EntityType`/`Statistic`/`Advancement` ↔ clave;
   `config/CatalogService` tiene el catálogo (carga al arrancar, `/bingo reload`) y `config/TaskAvailability`
   dice si una tarea se puede hacer en esta versión y por qué no (las que no, no salen); el resto como abajo.
 - `plugin.yml` clásico de Bukkit (no `paper-plugin.yml`). Main: `com.shyNkindguy.bingo.AdaptiveBingo`.
-- Paquete `com.shyNkindguy.bingo` del plugin: `commands/` (`/bingo start|stop|pause|map|card|stats|top|logros|item|conjunto|reload|team`;
+- Paquete `com.shyNkindguy.bingo` del plugin: `commands/` (`/bingo start|stop|pause|hud|map|card|stats|top|logros|item|conjunto|reload|team`;
   `TeamCommand`), `config/`, `api/` (`AdaptiveBingoApi` + `BingoApi`, en el `ServicesManager`; ver
   `docs/API.md`), `hooks/BingoExpansion` (PlaceholderAPI, `softdepend`; solo se carga si está instalado),
   `storage/StatsService` (carga `stats.yml`, suscribe el `StatsBook` a
   `BingoGame.events()` y guarda al terminar cada partida; con un error no pisa el archivo),
   `events/` (`ObjectiveListener`, `ScanQueue`, `CardUpdater`, `StatisticPoller`, `AdvancementReset`),
-  `events/SessionListener` (congelar en la cuenta regresiva, PvP, entrar a mitad, chat de equipo, clics en
-  `/bingo card`, clic derecho con el mapa en mano para abrir `/bingo card`, bloqueo de marcos y respawn en el
-  punto del equipo), `ui/` también con `Texts`, `GameBossBar`, `CardMenu` y `AchievementMenu` (los dos `ReadOnlyMenu`),
-  `AchievementAnnouncer` y `TeamColors`, `items/` (`SpecialItems`: ItemStack con PDC `adaptivebingo:especial`
-  o `adaptivebingo:pieza`; `ChaosDealer`), `game/StatusApplier` (estados por segundo), `events/SpecialItemListener` (uso con clic derecho y escudo), `game/` (`StartActions`,
-  `EndActions`, `BingoGame` sobre `GameSession`, con `onStart` al terminar la cuenta y `onEnd`; `PlayerContexts`: el `EventContext`
-  de cada jugador y sus muertes desde el inicio), `icon/` (+ `TaskIcons`: ícono, marca por tipo y carrusel de
-  ítems pendientes en conjuntos), `ui/` (mapa, scoreboard, paleta). Íconos (5.2): `icon/IconLoader` descarga una
-  vez el `client.jar` oficial de 1.21.11 de Mojang, convierte sus texturas (ítems, bloques y caras de mobs/cofres)
-  a matrices `16×16` de `MapPalette` en `plugins/AdaptiveBingo/cache/icons-1.21.11.bin` (~3 ms al arrancar) y las
-  registra en `icon/IconRegistry`; sin conexión o en tests, `presets/ColoredIcons` genera íconos con el color y
-  forma reales de cada material sin pedir `RegistryAccess`; `icon/IconRenderer` centra a escala entera, atenúa en
-  verde las casillas completas (`tintCompleted`) y dibuja sobre `PixelSink`. `AdaptiveBingo` avanza cada 1,5 s el
-  carrusel de los conjuntos sin completar (`1/3`).
+  `events/SessionListener` (congelar en la cuenta regresiva, PvP, entrar a mitad, envío y estado del Resource Pack
+  del HUD, chat de equipo, clics en `/bingo card`, clic derecho con el mapa en mano para abrir `/bingo card`, bloqueo
+  de marcos y respawn en el punto del equipo), `ui/` también con `Texts`, `GameBossBar`, `CardMenu` y `AchievementMenu`
+  (los dos `ReadOnlyMenu`), `AchievementAnnouncer` y `TeamColors`, `ui/hud/` (desde la 5.3: `HudPackBuilder` arma
+  en memoria `adaptivebingo-hud.zip` sin PNGs de Mojang, `HudPackServer` lo sirve por HTTP, `HudSprites` +
+  `HudGlyphTable` + `HudComposer` componen la grilla N×N en una `BossBar.Color.PURPLE` transparente con
+  `ShadowColor.none()` y avance 0 px, y `HudService` alterna entre HUD superior con mano izquierda libre y mapa
+  `16×16` según `PlayerResourcePackStatusEvent` o `/bingo hud`), `items/` (`SpecialItems`: ItemStack con PDC
+  `adaptivebingo:especial` o `adaptivebingo:pieza`; `ChaosDealer`), `game/StatusApplier` (estados por segundo),
+  `events/SpecialItemListener` (uso con clic derecho y escudo), `game/` (`StartActions`, `EndActions`, `BingoGame`
+  sobre `GameSession`, con `onStart` al terminar la cuenta y `onEnd`; `PlayerContexts`: el `EventContext` de cada
+  jugador y sus muertes desde el inicio), `icon/` (+ `TaskIcons`: ícono, marca por tipo y carrusel de ítems
+  pendientes en conjuntos; `ClientTextureRef` para el HUD), `ui/` (mapa, scoreboard, paleta). Íconos (5.2–5.3):
+  `icon/IconLoader` descarga una vez el `client.jar` oficial de 1.21.11 de Mojang, cachea las matrices `16×16` de
+  `MapPalette` en `cache/icons-1.21.11.bin` y las referencias `minecraft:item/*`/`block/*` del HUD en
+  `cache/hud-textures-1.21.11.bin` (~3 ms al arrancar) y las registra en `icon/IconRegistry`; sin conexión o en
+  tests, `presets/ColoredIcons` genera íconos con el color y forma reales de cada material sin pedir
+  `RegistryAccess`; `icon/IconRenderer` centra a escala entera, atenúa en verde las casillas completas
+  (`tintCompleted`) y dibuja sobre `PixelSink`. `AdaptiveBingo` avanza cada 1,5 s el carrusel de los conjuntos sin
+  completar (`1/3`) tanto en el HUD como en el mapa.
 
 ## Cómo se juega hoy
 `/bingo start [perfil] [cartilla] [semilla]` (permiso `bingo.admin`, ops por defecto; también desde la consola)
@@ -108,7 +116,8 @@ crea una cartilla por jugador conectado (según el perfil opcional de `config.ym
 `config.yml` o la `por_defecto` de `cards.yml`: `normal` 5×5) con tareas
 sorteadas **una vez por partida** de `plugins/AdaptiveBingo/tasks/*.yml` (ítem + nombre en español +
 cantidad, p. ej. "16 × Tronco de roble"; id `item:<ítem>`), las mismas para todos en distinto orden; anuncia
-la semilla (la misma semilla repite las tareas) y da el mapa y el scoreboard. Después viene la cuenta
+la semilla (la misma semilla repite las tareas) y entrega la cartilla (`HudService.deliverCard`: en el HUD superior
+dejando la mano izquierda libre si el cliente cargó el Resource Pack, o en el mapa `16×16` de respaldo) y el scoreboard. Después viene la cuenta
 regresiva (`cuenta_regresiva` de `config.yml`, 10 s; título con el número, nadie se mueve, rompe, pone,
 agarra ni recibe daño) y recién al "¡YA!" las tareas cuentan (`onStart`: contextos, logros, estadísticas).
 Quien entra con la partida empezada juega con la cartilla de su equipo (o solo, con una nueva de las mismas
@@ -117,7 +126,9 @@ tareas; si volvió, con la suya). `pvp: false` evita que los jugadores se peguen
 progreso, los avisos y el mapa son del equipo (cualquiera completa por todos; las kills se suman, las
 estadísticas cuentan por jugador); el scoreboard muestra la tabla de equipos y pinta los nombres;
 `#mensaje` en el chat va solo al equipo.
-**UX** (2.4, 5.1): bossbar con la cuenta regresiva o el tiempo que queda (roja en el último minuto); al completar
+**UX** (2.4, 5.1–5.3): cartilla HUD fija arriba a la izquierda o derecha (`/bingo hud [izquierda|derecha|mapa|ocultar]`,
+con marcos de logro, emblemas por condición, carrusel cada 1,5 s en conjuntos y fallback automático al mapa `16×16`);
+bossbar con la cuenta regresiva o el tiempo que queda (roja en el último minuto); al completar
 una casilla, título + sonido al equipo y anuncio a los demás con el color del equipo; `/bingo card` (o clic
 derecho con el mapa en la mano principal, o agachado mirando al aire con mano vacía y mapa en la izquierda) abre la
 cartilla en un cofre de solo mirar con tipo, avance, condiciones y bloqueo en la descripción; scoreboard
