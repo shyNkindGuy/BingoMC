@@ -152,7 +152,9 @@ public class ObjectiveListener implements Listener {
     @EventHandler
     public void onDrop(PlayerDropItemEvent event) {
         if (mapManager.isBingoMap(event.getItemDrop().getItemStack())) {
-            event.setCancelled(true);
+            // Descarte limpio: no ensucia el suelo ni lo recoge otro; se recupera en cualquier momento con /bingo map.
+            event.getItemDrop().remove();
+            event.getPlayer().sendMessage(com.shyNkindguy.bingo.ui.Texts.get("mapa.tirado"));
         }
     }
     @EventHandler

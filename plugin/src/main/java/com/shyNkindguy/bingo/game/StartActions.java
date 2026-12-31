@@ -141,6 +141,13 @@ public class StartActions {
         player.setItemOnCursor(null);
         player.getInventory().clear();
         player.setGameMode(GameMode.SURVIVAL);
+        healAndCalm(player);
+        player.setExp(0.0f);
+        player.setLevel(0);
+        player.setTotalExperience(0);
+    }
+
+    static void healAndCalm(Player player) {
         AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
         player.setHealth(maxHealth != null ? maxHealth.getValue() : 20.0);
         player.setFoodLevel(20);
@@ -148,9 +155,6 @@ public class StartActions {
         player.setExhaustion(0.0f);
         player.setFireTicks(0);
         player.setFallDistance(0.0f);
-        player.setExp(0.0f);
-        player.setLevel(0);
-        player.setTotalExperience(0);
         for (PotionEffect effect : List.copyOf(player.getActivePotionEffects())) {
             player.removePotionEffect(effect.getType());
         }

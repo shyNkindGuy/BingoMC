@@ -33,7 +33,7 @@ viabilidad en `docs/ANALISIS.md`, orden de trabajo en `docs/PLAN.md`.
     para el resumen + `lockedBy` en lockout; `ProgressTracker` saltea las bloqueadas).
   - `catalog/` (desde la 1.3): `CatalogLoader` lee `cards.yml` + `tasks/*.yml` de una carpeta o los por
     defecto del `.jar` (`core/src/main/resources/adaptivebingo/defaults/`, 67 tareas de todos los tipos en
-    `basicos` D, `medios` C y `dificiles` A; cartillas `normal` 5×5 y `rapida` 3×3) y los copia la primera vez;
+    `basicos` D, `medios` C y `dificiles` A; cartillas `normal` 5×5, `media` 4×4 y `rapida` 3×3) y los copia la primera vez;
     `CatalogParser` valida todo con mensajes "archivo, tarea N: problema"; `Catalog` (listas `TaskList` +
     `Tier`, cartillas `CardSpec` con mín/máx por lista) y `CardGenerator` (semilla, sin repetidos).
     `AchievementParser` (desde la 3.2) lee `achievements.yml` con los mismos ayudantes (y las mismas

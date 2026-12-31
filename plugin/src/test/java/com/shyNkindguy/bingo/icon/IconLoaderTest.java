@@ -74,9 +74,11 @@ class IconLoaderTest {
         assertNotEquals(extracted.get("emerald")[5][5], extracted.get("barrel")[5][5]);
 
         Map<String, ClientTextureRef> hudRefs = assets.hudTextures();
-        assertEquals(new ClientTextureRef("minecraft:item/emerald.png", 1, 15), hudRefs.get("emerald"));
-        assertEquals(new ClientTextureRef("minecraft:block/barrel_side.png", 1, 15), hudRefs.get("barrel"));
-        assertEquals(new ClientTextureRef("minecraft:item/prismarine_shard.png", 4, 15), hudRefs.get("prismarine_shard"));
+        assertEquals(new ClientTextureRef("minecraft:item/emerald.png", 1, 16, 16), hudRefs.get("emerald"));
+        assertEquals(15, hudRefs.get("emerald").advanceAt14());
+        assertEquals(22, hudRefs.get("emerald").advanceAt(21));
+        assertEquals(new ClientTextureRef("minecraft:block/barrel_side.png", 1, 16, 16), hudRefs.get("barrel"));
+        assertEquals(new ClientTextureRef("minecraft:item/prismarine_shard.png", 4, 16, 16), hudRefs.get("prismarine_shard"));
         // Las cabezas 3D de entidad no son texturas item/* ni block/*: el HUD les genera su sprite dedicado.
         assertTrue(!hudRefs.containsKey("zombie_head"));
 

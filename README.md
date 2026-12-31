@@ -38,7 +38,7 @@ La primera vez que arranca, el plugin crea en `plugins/AdaptiveBingo/`:
   aún faltan y contador `1/3`). Cualquier tarea puede llevar `condiciones`:
   dimensión, de día o de noche, bioma, debajo de cierta Y o sin haber muerto (con emblemas propios en el HUD
   y punto morado en el mapa).
-- `cards.yml`: las cartillas (`normal` 5×5 y `rapida` 3×3) con cuántas tareas salen de cada lista.
+- `cards.yml`: las cartillas (`normal` 5×5, `media` 4×4 y `rapida` 3×3) con cuántas tareas salen de cada lista.
 - `config.yml`: cómo se juega: cartilla por defecto, vista inicial de la cartilla (`hud`: `izquierda`,
   `derecha`, `mapa` u `ocultar`, más `hud_puerto: 8765` o `hud_url` para servir automáticamente el mini
   Resource Pack del HUD), segundos de cuenta regresiva (10; durante la cuenta

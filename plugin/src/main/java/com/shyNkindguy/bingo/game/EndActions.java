@@ -54,6 +54,12 @@ public class EndActions {
         Map<UUID, StartActions.Snapshot> snapshots = start.snapshots();
         Set<UUID> players = game.lastParticipants();
 
+        // Si se detuvo a mano con /bingo stop no hay festejo: volver al lobby y limpiar al instante.
+        if (game.wasAborted()) {
+            afterParty(rules, snapshots, players);
+            return;
+        }
+
         if (rules.waitSeconds() > 0) {
             if (rules.returnToOrigin()) Bukkit.broadcastMessage(Texts.get("fin.aviso_volver", "segundos", rules.waitSeconds()));
             if (rules.clearInventory()) Bukkit.broadcastMessage(Texts.get("fin.aviso_limpiar", "segundos", rules.waitSeconds()));
@@ -90,6 +96,7 @@ public class EndActions {
             if (rules.clearInventory()) {
                 player.setItemOnCursor(null);
                 player.getInventory().clear();
+                StartActions.healAndCalm(player);
             }
             StartActions.Snapshot snapshot = snapshots.get(id);
             if (rules.returnToOrigin() && snapshot != null) {

@@ -8,12 +8,11 @@ import com.shyNkindguy.bingo.core.status.ItemSet;
 import com.shyNkindguy.bingo.core.task.SetTask;
 import com.shyNkindguy.bingo.core.task.Task;
 import com.shyNkindguy.bingo.icon.ClientTextureRef;
-import com.shyNkindguy.bingo.icon.IconLoader;
+import com.shyNkindguy.bingo.icon.IconCategory;
+import com.shyNkindguy.bingo.icon.IconDefinition;
 import com.shyNkindguy.bingo.icon.IconRegistry;
 import com.shyNkindguy.bingo.icon.TaskIcons;
 import com.shyNkindguy.bingo.icon.presets.BadgeIcons;
-import com.shyNkindguy.bingo.icon.IconCategory;
-import com.shyNkindguy.bingo.icon.IconDefinition;
 import org.bukkit.Material;
 
 import java.io.ByteArrayOutputStream;
@@ -34,14 +33,10 @@ import java.util.zip.ZipOutputStream;
 
 // Construye en memoria el Resource Pack ligero del HUD (`adaptivebingo-hud.zip`, ~20 KB) sin redistribuir ni un
 // solo PNG de Mojang: referencia las texturas `minecraft:item/*` y `minecraft:block/*` que ya tiene el cliente,
-// y genera nuestros propios marcos, emblemas, dígitos e íconos especiales (cabezas, escudos, cofres, modo offline).
+// y genera nuestros propios marcos, emblemas, dígitos e íconos especiales (reutilizando los mismos PNG en escala
+// NORMAL de 18×18 para 4×4..7×7 y escala LARGE de 27×27 para 3×3).
 public final class HudPackBuilder {
 
-    public static final int SLOT_HEIGHT = HudSprites.SLOT_SIZE;     // 18 px
-    public static final int ITEM_HEIGHT = IconLoader.HUD_ITEM_HEIGHT; // 14 px
-    public static final int ROW_STEP = HudSprites.SLOT_ADVANCE;     // 19 px entre filas y columnas
-    public static final int ROW0_SLOT_ASCENT = 14;                  // <= 18 (cumple ascent <= height en 1.21.11)
-    public static final int ROW0_ITEM_ASCENT = 12;                  // <= 14 (2 px debajo del borde superior del slot)
     private static final int PUA_START = 0xE000;
     private static final int PUA_END = 0xF8FF;
 
@@ -102,94 +97,39 @@ public final class HudPackBuilder {
         }
         providers.append("{\"type\":\"space\",\"advances\":{").append(spaceEntries).append("}}");
 
-        // 2. Marcos de casilla (18×18)
-        Map<HudGlyphTable.SlotKind, char[]> slots = new EnumMap<>(HudGlyphTable.SlotKind.class);
-        slots.put(HudGlyphTable.SlotKind.PENDING, registerCustom18("slot_pending", HudSprites.slotPending(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        slots.put(HudGlyphTable.SlotKind.COMPLETED, registerCustom18("slot_completed", HudSprites.slotCompleted(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        slots.put(HudGlyphTable.SlotKind.LOCKED, registerCustom18("slot_locked", HudSprites.slotLocked(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        slots.put(HudGlyphTable.SlotKind.ADVANCEMENT, registerCustom18("slot_advancement", HudSprites.slotAdvancement(false),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        slots.put(HudGlyphTable.SlotKind.ADVANCEMENT_DONE, registerCustom18("slot_advancement_done", HudSprites.slotAdvancement(true),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
+        // 2. Generar PNGs propios una sola vez (se comparten entre escala NORMAL y LARGE)
+        putCustom(customTextures, "slot_pending", HudSprites.slotPending());
+        putCustom(customTextures, "slot_completed", HudSprites.slotCompleted());
+        putCustom(customTextures, "slot_locked", HudSprites.slotLocked());
+        putCustom(customTextures, "slot_advancement", HudSprites.slotAdvancement(false));
+        putCustom(customTextures, "slot_advancement_done", HudSprites.slotAdvancement(true));
 
-        // 3. Emblemas de tipo y de condición (18×18)
-        Map<HudGlyphTable.BadgeKind, char[]> badges = new EnumMap<>(HudGlyphTable.BadgeKind.class);
-        badges.put(HudGlyphTable.BadgeKind.KILL, registerCustom18("badge_kill", HudSprites.badgeKill(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        badges.put(HudGlyphTable.BadgeKind.STAT, registerCustom18("badge_stat", HudSprites.badgeStat(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        badges.put(HudGlyphTable.BadgeKind.SET, registerCustom18("badge_set", HudSprites.badgeSet(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
+        putCustom(customTextures, "badge_kill", HudSprites.badgeKill());
+        putCustom(customTextures, "badge_stat", HudSprites.badgeStat());
+        putCustom(customTextures, "badge_set", HudSprites.badgeSet());
 
-        Map<HudGlyphTable.CondKind, char[]> conditions = new EnumMap<>(HudGlyphTable.CondKind.class);
-        conditions.put(HudGlyphTable.CondKind.NETHER, registerCustom18("cond_nether", HudSprites.condNether(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        conditions.put(HudGlyphTable.CondKind.END, registerCustom18("cond_end", HudSprites.condEnd(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        conditions.put(HudGlyphTable.CondKind.NIGHT, registerCustom18("cond_night", HudSprites.condNight(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        conditions.put(HudGlyphTable.CondKind.DAY, registerCustom18("cond_day", HudSprites.condDay(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        conditions.put(HudGlyphTable.CondKind.DEPTH, registerCustom18("cond_depth", HudSprites.condDepth(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        conditions.put(HudGlyphTable.CondKind.NO_DEATH, registerCustom18("cond_nodeath", HudSprites.condNoDeath(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        conditions.put(HudGlyphTable.CondKind.BIOME, registerCustom18("cond_biome", HudSprites.condBiome(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
+        putCustom(customTextures, "cond_nether", HudSprites.condNether());
+        putCustom(customTextures, "cond_end", HudSprites.condEnd());
+        putCustom(customTextures, "cond_night", HudSprites.condNight());
+        putCustom(customTextures, "cond_day", HudSprites.condDay());
+        putCustom(customTextures, "cond_depth", HudSprites.condDepth());
+        putCustom(customTextures, "cond_nodeath", HudSprites.condNoDeath());
+        putCustom(customTextures, "cond_biome", HudSprites.condBiome());
 
-        // 4. Tilde y bloqueo (18×18)
-        Map<HudGlyphTable.OverlayKind, char[]> overlays = new EnumMap<>(HudGlyphTable.OverlayKind.class);
-        overlays.put(HudGlyphTable.OverlayKind.CHECK, registerCustom18("overlay_check", HudSprites.overlayCheck(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
-        overlays.put(HudGlyphTable.OverlayKind.LOCKED, registerCustom18("overlay_locked", HudSprites.overlayLocked(),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers));
+        putCustom(customTextures, "overlay_check", HudSprites.overlayCheck());
+        putCustom(customTextures, "overlay_locked", HudSprites.overlayLocked());
 
-        // 5. Micro-dígitos 0..9 y '/' (4×18, advance = 5)
-        Map<Character, char[]> digits = new LinkedHashMap<>();
         for (char d : "0123456789/".toCharArray()) {
-            String name = d == '/' ? "digit_slash" : "digit_" + d;
-            digits.put(d, registerCustom18(name, HudSprites.digit(d),
-                    HudSprites.DIGIT_ADVANCE, nextCodepoint, advances, customTextures, providers));
+            putCustom(customTextures, digitName(d), HudSprites.digit(d));
         }
 
-        // 6. Ícono comodín (para estadísticas sin material como `jump` o materiales no registrados)
         IconDefinition statIcon = new IconDefinition("fallback_stat", BadgeIcons.STATISTIC, IconCategory.MISC);
-        char[] fallbackChars = registerCustom18("item_fallback", HudSprites.fromIconDefinition(statIcon),
-                HudSprites.SLOT_ADVANCE, nextCodepoint, advances, customTextures, providers);
-        HudGlyphTable.ItemGlyph[] fallbackItem = new HudGlyphTable.ItemGlyph[HudGlyphTable.MAX_ROWS];
-        for (int r = 0; r < HudGlyphTable.MAX_ROWS; r++) {
-            fallbackItem[r] = new HudGlyphTable.ItemGlyph(fallbackChars[r], 0, HudSprites.SLOT_ADVANCE);
-        }
+        putCustom(customTextures, "item_fallback", HudSprites.fromIconDefinition(statIcon));
 
-        // 7. Íconos de cada Material del catálogo (hasta llenar la Zona de Uso Privado BMP)
-        Map<Material, HudGlyphTable.ItemGlyph[]> itemGlyphs = new LinkedHashMap<>();
-        for (Material material : materials) {
-            if (material == null || material == Material.AIR) continue;
-            if (nextCodepoint[0] + HudGlyphTable.MAX_ROWS > PUA_END) break;
-
-            ClientTextureRef clientRef = IconRegistry.clientTexture(material);
-            HudGlyphTable.ItemGlyph[] rows = new HudGlyphTable.ItemGlyph[HudGlyphTable.MAX_ROWS];
-            if (clientRef != null) {
-                for (int r = 0; r < HudGlyphTable.MAX_ROWS; r++) {
-                    char ch = allocate(nextCodepoint);
-                    int ascent = ROW0_ITEM_ASCENT - r * ROW_STEP;
-                    appendBitmapProvider(providers, clientRef.clientFile(), ITEM_HEIGHT, ascent, ch, clientRef.frames());
-                    advances.put(ch, clientRef.advanceAt14());
-                    rows[r] = new HudGlyphTable.ItemGlyph(ch, 2, clientRef.advanceAt14());
-                }
-            } else {
-                String name = "item_" + material.name().toLowerCase(Locale.ROOT);
-                byte[] png = HudSprites.fromIconDefinition(IconRegistry.iconOrFallback(material));
-                char[] chars = registerCustom18(name, png, HudSprites.SLOT_ADVANCE, nextCodepoint, advances,
-                        customTextures, providers);
-                for (int r = 0; r < HudGlyphTable.MAX_ROWS; r++) {
-                    rows[r] = new HudGlyphTable.ItemGlyph(chars[r], 0, HudSprites.SLOT_ADVANCE);
-                }
-            }
-            itemGlyphs.put(material, rows);
+        // 3. Registrar glifos para NORMAL (4×4..7×7) y LARGE (3×3)
+        Map<HudGlyphTable.Scale, HudGlyphTable.ScaledGlyphs> byScale = new EnumMap<>(HudGlyphTable.Scale.class);
+        for (HudGlyphTable.Scale scale : HudGlyphTable.Scale.values()) {
+            byScale.put(scale, buildScale(scale, materials, nextCodepoint, advances, customTextures, providers));
         }
 
         String fontJson = "{\"providers\":[" + providers + "]}";
@@ -197,21 +137,100 @@ public final class HudPackBuilder {
 
         byte[] zipBytes = buildZip(packMcmeta, fontJson, customTextures);
         byte[] sha1 = sha1(zipBytes);
-        HudGlyphTable table = new HudGlyphTable(shifts, slots, badges, conditions, overlays, digits, itemGlyphs,
-                fallbackItem, advances);
+        HudGlyphTable table = new HudGlyphTable(shifts, byScale, advances);
         return new HudPack(zipBytes, sha1, table);
     }
 
-    private static char[] registerCustom18(String name, byte[] png, int advance, int[] nextCodepoint,
-                                           Map<Character, Integer> advances, Map<String, byte[]> customTextures,
-                                           StringBuilder providers) {
+    private static HudGlyphTable.ScaledGlyphs buildScale(HudGlyphTable.Scale scale,
+                                                         Set<Material> materials,
+                                                         int[] nextCodepoint,
+                                                         Map<Character, Integer> advances,
+                                                         Map<String, byte[]> customTextures,
+                                                         StringBuilder providers) {
+        Map<HudGlyphTable.SlotKind, char[]> slots = new EnumMap<>(HudGlyphTable.SlotKind.class);
+        slots.put(HudGlyphTable.SlotKind.PENDING, registerCustom("slot_pending", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        slots.put(HudGlyphTable.SlotKind.COMPLETED, registerCustom("slot_completed", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        slots.put(HudGlyphTable.SlotKind.LOCKED, registerCustom("slot_locked", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        slots.put(HudGlyphTable.SlotKind.ADVANCEMENT, registerCustom("slot_advancement", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        slots.put(HudGlyphTable.SlotKind.ADVANCEMENT_DONE, registerCustom("slot_advancement_done", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+
+        Map<HudGlyphTable.BadgeKind, char[]> badges = new EnumMap<>(HudGlyphTable.BadgeKind.class);
+        badges.put(HudGlyphTable.BadgeKind.KILL, registerCustom("badge_kill", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        badges.put(HudGlyphTable.BadgeKind.STAT, registerCustom("badge_stat", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        badges.put(HudGlyphTable.BadgeKind.SET, registerCustom("badge_set", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+
+        Map<HudGlyphTable.CondKind, char[]> conditions = new EnumMap<>(HudGlyphTable.CondKind.class);
+        conditions.put(HudGlyphTable.CondKind.NETHER, registerCustom("cond_nether", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        conditions.put(HudGlyphTable.CondKind.END, registerCustom("cond_end", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        conditions.put(HudGlyphTable.CondKind.NIGHT, registerCustom("cond_night", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        conditions.put(HudGlyphTable.CondKind.DAY, registerCustom("cond_day", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        conditions.put(HudGlyphTable.CondKind.DEPTH, registerCustom("cond_depth", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        conditions.put(HudGlyphTable.CondKind.NO_DEATH, registerCustom("cond_nodeath", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        conditions.put(HudGlyphTable.CondKind.BIOME, registerCustom("cond_biome", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+
+        Map<HudGlyphTable.OverlayKind, char[]> overlays = new EnumMap<>(HudGlyphTable.OverlayKind.class);
+        overlays.put(HudGlyphTable.OverlayKind.CHECK, registerCustom("overlay_check", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+        overlays.put(HudGlyphTable.OverlayKind.LOCKED, registerCustom("overlay_locked", scale, scale.slotAdvance(), nextCodepoint, advances, providers));
+
+        Map<Character, char[]> digits = new LinkedHashMap<>();
+        for (char d : "0123456789/".toCharArray()) {
+            digits.put(d, registerCustom(digitName(d), scale, scale.digitAdvance(), nextCodepoint, advances, providers));
+        }
+
+        char[] fallbackChars = registerCustom("item_fallback", scale, scale.slotAdvance(), nextCodepoint, advances, providers);
+        HudGlyphTable.ItemGlyph[] fallbackItem = new HudGlyphTable.ItemGlyph[scale.maxRows()];
+        for (int r = 0; r < scale.maxRows(); r++) {
+            fallbackItem[r] = new HudGlyphTable.ItemGlyph(fallbackChars[r], 0, scale.slotAdvance());
+        }
+
+        Map<Material, HudGlyphTable.ItemGlyph[]> itemGlyphs = new LinkedHashMap<>();
+        for (Material material : materials) {
+            if (material == null || material == Material.AIR) continue;
+            if (nextCodepoint[0] + scale.maxRows() > PUA_END) break;
+
+            ClientTextureRef clientRef = IconRegistry.clientTexture(material);
+            HudGlyphTable.ItemGlyph[] rows = new HudGlyphTable.ItemGlyph[scale.maxRows()];
+            if (clientRef != null) {
+                int itemAdvance = clientRef.advanceAt(scale.itemHeight());
+                for (int r = 0; r < scale.maxRows(); r++) {
+                    char ch = allocate(nextCodepoint);
+                    int ascent = scale.row0ItemAscent() - r * scale.slotAdvance();
+                    appendBitmapProvider(providers, clientRef.clientFile(), scale.itemHeight(), ascent, ch, clientRef.frames());
+                    advances.put(ch, itemAdvance);
+                    rows[r] = new HudGlyphTable.ItemGlyph(ch, scale.itemLeftPad(), itemAdvance);
+                }
+            } else {
+                String name = "item_" + material.name().toLowerCase(Locale.ROOT);
+                String path = "assets/adaptivebingo/textures/font/" + name + ".png";
+                customTextures.computeIfAbsent(path, k -> HudSprites.fromIconDefinition(IconRegistry.iconOrFallback(material)));
+                char[] chars = registerCustom(name, scale, scale.slotAdvance(), nextCodepoint, advances, providers);
+                for (int r = 0; r < scale.maxRows(); r++) {
+                    rows[r] = new HudGlyphTable.ItemGlyph(chars[r], 0, scale.slotAdvance());
+                }
+            }
+            itemGlyphs.put(material, rows);
+        }
+
+        return new HudGlyphTable.ScaledGlyphs(slots, badges, conditions, overlays, digits, itemGlyphs, fallbackItem);
+    }
+
+    private static void putCustom(Map<String, byte[]> customTextures, String name, byte[] png) {
         customTextures.put("assets/adaptivebingo/textures/font/" + name + ".png", png);
+    }
+
+    private static String digitName(char d) {
+        return d == '/' ? "digit_slash" : "digit_" + d;
+    }
+
+    private static char[] registerCustom(String name, HudGlyphTable.Scale scale, int advance,
+                                         int[] nextCodepoint, Map<Character, Integer> advances,
+                                         StringBuilder providers) {
         String fileRef = "adaptivebingo:font/" + name + ".png";
-        char[] chars = new char[HudGlyphTable.MAX_ROWS];
-        for (int r = 0; r < HudGlyphTable.MAX_ROWS; r++) {
+        char[] chars = new char[scale.maxRows()];
+        for (int r = 0; r < scale.maxRows(); r++) {
             char ch = allocate(nextCodepoint);
-            int ascent = ROW0_SLOT_ASCENT - r * ROW_STEP;
-            appendBitmapProvider(providers, fileRef, SLOT_HEIGHT, ascent, ch, 1);
+            int ascent = scale.row0SlotAscent() - r * scale.slotAdvance();
+            appendBitmapProvider(providers, fileRef, scale.slotSize(), ascent, ch, 1);
             advances.put(ch, advance);
             chars[r] = ch;
         }

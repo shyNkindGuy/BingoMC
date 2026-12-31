@@ -31,9 +31,8 @@ import org.bukkit.Material;
 public final class HudComposer {
 
     public static final Key FONT_KEY = Key.key("adaptivebingo", "hud");
-    // Desplazamiento desde el centro de la pantalla (entra entero incluso en 720p o GUI Scale 4 de 480 px de ancho).
-    private static final int EDGE_OFFSET = 205;
-    private static final int DIGIT_STEP = HudSprites.DIGIT_WIDTH; // 4 px netos por carácter (advance 5 - kerning 1)
+    // Desplazamiento desde el centro de la pantalla (entra entero en 1080p GUI Scale 4 = 480 px de ancho con 4 px de margen).
+    private static final int EDGE_OFFSET = 236;
 
     private HudComposer() {
     }
@@ -47,8 +46,11 @@ public final class HudComposer {
     }
 
     public static String composeRaw(BingoCard card, HudMode mode, int carouselStep, HudGlyphTable glyphs) {
-        int size = Math.min(card.getSize(), HudGlyphTable.MAX_ROWS);
-        int gridWidth = size * HudSprites.SLOT_ADVANCE - 1;
+        HudGlyphTable.Scale scale = HudGlyphTable.Scale.forCardSize(card.getSize());
+        HudGlyphTable.ScaledGlyphs scaled = glyphs.forScale(scale);
+        int size = Math.min(card.getSize(), scale.maxRows());
+        int slotAdvance = scale.slotAdvance();
+        int gridWidth = size * slotAdvance - 1;
         int startX = mode == HudMode.RIGHT ? (EDGE_OFFSET - gridWidth) : -EDGE_OFFSET;
 
         StringBuilder out = new StringBuilder(size * size * 16);
@@ -63,15 +65,15 @@ public final class HudComposer {
                 Task task = cell.getTask();
                 Task base = task.base();
 
-                // Capa 1: Marco de la casilla (18×18, advance 19)
+                // Capa 1: Marco de la casilla
                 HudGlyphTable.SlotKind slotKind = slotKindOf(cell, base);
-                out.append(glyphs.slot(slotKind, r));
-                cursor += HudSprites.SLOT_ADVANCE;
-                cursor += glyphs.appendShift(out, -HudSprites.SLOT_ADVANCE);
+                out.append(scaled.slot(slotKind, r));
+                cursor += slotAdvance;
+                cursor += glyphs.appendShift(out, -slotAdvance);
 
                 // Capa 2: Ícono del ítem/logro/carrusel de conjunto
                 Material material = TaskIcons.carouselMaterial(cell, carouselStep);
-                HudGlyphTable.ItemGlyph itemGlyph = glyphs.item(material, r);
+                HudGlyphTable.ItemGlyph itemGlyph = scaled.item(material, r);
                 if (itemGlyph.leftPad() != 0) cursor += glyphs.appendShift(out, itemGlyph.leftPad());
                 out.append(itemGlyph.ch());
                 cursor += itemGlyph.advance();
@@ -81,37 +83,37 @@ public final class HudComposer {
                 if (!cell.isCompleted()) {
                     HudGlyphTable.BadgeKind badge = badgeOf(base);
                     if (badge != null) {
-                        out.append(glyphs.badge(badge, r));
-                        cursor += HudSprites.SLOT_ADVANCE;
-                        cursor += glyphs.appendShift(out, -HudSprites.SLOT_ADVANCE);
+                        out.append(scaled.badge(badge, r));
+                        cursor += slotAdvance;
+                        cursor += glyphs.appendShift(out, -slotAdvance);
                     }
                     if (task instanceof ConditionalTask conditional) {
                         HudGlyphTable.CondKind cond = conditionEmblem(conditional.condition());
-                        out.append(glyphs.condition(cond, r));
-                        cursor += HudSprites.SLOT_ADVANCE;
-                        cursor += glyphs.appendShift(out, -HudSprites.SLOT_ADVANCE);
+                        out.append(scaled.condition(cond, r));
+                        cursor += slotAdvance;
+                        cursor += glyphs.appendShift(out, -slotAdvance);
                     }
                 }
 
                 // Capa 4: Tilde de completada, cruz de lockout o micro-contador ("1/3", "16")
                 if (cell.isCompleted()) {
-                    out.append(glyphs.overlay(HudGlyphTable.OverlayKind.CHECK, r));
-                    cursor += HudSprites.SLOT_ADVANCE;
-                    cursor += glyphs.appendShift(out, -HudSprites.SLOT_ADVANCE);
+                    out.append(scaled.overlay(HudGlyphTable.OverlayKind.CHECK, r));
+                    cursor += slotAdvance;
+                    cursor += glyphs.appendShift(out, -slotAdvance);
                 } else if (cell.isLocked()) {
-                    out.append(glyphs.overlay(HudGlyphTable.OverlayKind.LOCKED, r));
-                    cursor += HudSprites.SLOT_ADVANCE;
-                    cursor += glyphs.appendShift(out, -HudSprites.SLOT_ADVANCE);
+                    out.append(scaled.overlay(HudGlyphTable.OverlayKind.LOCKED, r));
+                    cursor += slotAdvance;
+                    cursor += glyphs.appendShift(out, -slotAdvance);
                 } else {
                     String counter = counterFor(cell, base);
                     if (counter != null) {
-                        int textWidth = counter.length() * DIGIT_STEP;
-                        int padLeft = Math.max(1, HudSprites.SLOT_SIZE - 1 - textWidth);
+                        int textWidth = counter.length() * scale.digitWidth();
+                        int padLeft = Math.max(1, scale.slotSize() - 1 - textWidth);
                         cursor += glyphs.appendShift(out, padLeft);
                         int printed = 0;
                         for (int i = 0; i < counter.length(); i++) {
-                            out.append(glyphs.digit(counter.charAt(i), r));
-                            printed += HudSprites.DIGIT_ADVANCE;
+                            out.append(scaled.digit(counter.charAt(i), r));
+                            printed += scale.digitAdvance();
                             if (i + 1 < counter.length()) {
                                 printed += glyphs.appendShift(out, -1);
                             }
@@ -122,7 +124,7 @@ public final class HudComposer {
                 }
 
                 // Avanzar a la siguiente columna
-                cursor += glyphs.appendShift(out, HudSprites.SLOT_ADVANCE);
+                cursor += glyphs.appendShift(out, slotAdvance);
             }
             // Volver al borde izquierdo de la grilla para la fila siguiente
             cursor += glyphs.appendShift(out, rowStart - cursor);

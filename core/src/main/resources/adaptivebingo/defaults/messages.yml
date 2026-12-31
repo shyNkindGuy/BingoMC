@@ -27,6 +27,7 @@ inicio:
   minutos: "{minutos} min"
   sin_limite: "sin límite"
   sin_pvp: " · sin PvP"
+  aviso_sin_perfil: "&7(Sin perfil: usa la base de config.yml sin limpiar inventario ni dispersar. Perfiles listos: &f{perfiles}&7)"
 
 cuenta:
   titulo: "&e{segundos}"
@@ -156,6 +157,7 @@ mapa:
   nombre: "&aBINGO HUMILDE"
   lore: "&7Clic derecho en mano para ver detalle (/bingo card)"
   dado: "&aCartilla de Bingo invocada"
+  tirado: "&7Mapa descartado. Usa &f/bingo map &7cuando quieras volver a tenerlo."
 
 hud:
   prompt: "Cartilla HUD de AdaptiveBingo (mano izquierda libre)"

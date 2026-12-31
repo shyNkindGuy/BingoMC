@@ -50,6 +50,7 @@ public class BingoGame {
     private ToIntFunction<UUID> deaths = id -> -1;
     private List<Team> lastWinners = List.of();
     private Set<UUID> lastParticipants = Set.of();
+    private boolean lastAborted;
     private final List<Runnable> startListeners = new ArrayList<>();
     private final List<Runnable> endListeners = new ArrayList<>();
     private final List<Runnable> tickListeners = new ArrayList<>();
@@ -331,6 +332,10 @@ public class BingoGame {
         return lastParticipants;
     }
 
+    public boolean wasAborted() {
+        return lastAborted;
+    }
+
     // En el chat, al terminar: cada equipo con sus casillas (las de los ganadores, una por una con el tiempo
     // y quién) y el MVP.
     private void broadcastSummary(List<Team> winners) {
@@ -449,6 +454,7 @@ public class BingoGame {
         broadcastSummary(winners);
         lastWinners = List.copyOf(winners);
         lastParticipants = Set.copyOf(participants.keySet());
+        lastAborted = aborted;
         events.publish(gameEnded(winners, aborted));
         endListeners.forEach(Runnable::run);
         cards.clear();

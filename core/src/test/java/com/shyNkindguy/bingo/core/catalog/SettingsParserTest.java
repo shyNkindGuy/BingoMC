@@ -46,7 +46,7 @@ class SettingsParserTest {
 
     @Test
     void errores() {
-        assertTrue(error("cartilla: gigante").contains("no existe la cartilla gigante en cards.yml (hay: normal, rapida)"));
+        assertTrue(error("cartilla: gigante").contains("no existe la cartilla gigante en cards.yml (hay: normal, media, rapida)"));
         assertTrue(error("cuenta_regresiva: 90").contains("como mucho 60 segundos"));
         assertTrue(error("duracion: -5").contains("no puede ser negativo"));
         assertTrue(error("pvp: quizas").contains("true o false"));
